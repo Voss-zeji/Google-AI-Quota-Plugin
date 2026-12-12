@@ -10,6 +10,13 @@ function Open-QuotaDatabase {
     try {
         [void]$db.Run('CREATE TABLE IF NOT EXISTS app_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)')
         [void]$db.Run(@'
+CREATE TABLE IF NOT EXISTS developer_credits (
+  account_key TEXT NOT NULL, grant_month TEXT NOT NULL, issued_cents INTEGER NOT NULL CHECK(issued_cents>0),
+  remaining_cents INTEGER CHECK(remaining_cents BETWEEN 0 AND issued_cents),
+  status TEXT NOT NULL CHECK(status IN ('pending','applied','expired')), expires_on TEXT NOT NULL,
+  checked_cst TEXT NOT NULL, PRIMARY KEY(account_key, grant_month))
+'@)
+        [void]$db.Run(@'
 CREATE TABLE IF NOT EXISTS colab_readings (
   id INTEGER PRIMARY KEY, account_key TEXT NOT NULL, observed_cst TEXT NOT NULL,
   remaining_cu REAL NOT NULL CHECK(remaining_cu>=0), cu_per_hour REAL CHECK(cu_per_hour>=0),
@@ -29,21 +36,26 @@ CREATE TABLE IF NOT EXISTS gee_readings (
     } catch { $db.Dispose(); throw }
 }
 
-function Get-QuotaLanguage {
-    if (!(Test-Path -LiteralPath $historyPath)) { return 'zh' }
+function Get-QuotaSetting([string]$Name, $Default) {
+    if (!(Test-Path -LiteralPath $historyPath)) { return $Default }
     $db = Open-QuotaDatabase
     try {
-        $row = $db.Run("SELECT value FROM app_settings WHERE name='language'")
-        if ($row.Count -and $row[0].value -eq 'en') { return 'en' }
-        'zh'
+        $row = $db.Run('SELECT value FROM app_settings WHERE name=?',$Name)
+        if ($row.Count) { return $row[0].value }
+        $Default
     } finally { $db.Dispose() }
 }
 
-function Save-QuotaLanguage([ValidateSet('zh','en')][string]$Language) {
+function Save-QuotaSetting([string]$Name, [string]$Value) {
     $db = Open-QuotaDatabase
     try {
-        [void]$db.Run("INSERT OR REPLACE INTO app_settings (name,value) VALUES ('language',?)", $Language)
+        [void]$db.Run('INSERT OR REPLACE INTO app_settings (name,value) VALUES (?,?)', $Name, $Value)
     } finally { $db.Dispose() }
+}
+
+function Get-QuotaLanguage {
+    if ((Get-QuotaSetting 'language' 'zh') -eq 'en') { return 'en' }
+    'zh'
 }
 
 function Get-HistoryAccount {

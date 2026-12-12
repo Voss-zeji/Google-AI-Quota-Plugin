@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases/tag/v1.0.1">v1.0.1</a> &nbsp; · &nbsp; <strong>简体中文</strong> · <a href="README.en.md">English</a>
   &nbsp; · &nbsp; <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/archive/refs/heads/main.zip">下载 ZIP</a>
   &nbsp; · &nbsp; <a href="#快速开始">快速开始</a>
   &nbsp; · &nbsp; <a href="#数据与隐私">数据与隐私</a>
@@ -34,7 +34,7 @@
 
 ### 账号权益
 
-查看资格到期日、套餐和已记录的赠金。领取时前往 Google 官方页面确认。
+查看资格到期日、套餐及每笔赠金的剩余金额。领取后可复制官网内容，同步到本机。
 
 ### 切换语言
 
@@ -63,12 +63,20 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1
 | 想做什么 | 如何操作 |
 | --- | --- |
 | 立即读取余额 | 点击「刷新」，或右键托盘图标选择「立即刷新」 |
-| 关闭后继续更新 | 点击 × 收到托盘。默认每两小时刷新，可在窗口底部暂停 |
+| 关闭后继续更新 | 点击 × 收到托盘。取消勾选「自动刷新」可暂停后台查询 |
+| 调整刷新间隔 | 底部输入 1 至 1440 的整数分钟数，按回车或点「应用」。默认 120 分钟，重启保留间隔和开关 |
+| 登录或核对账号 | 打开「账号登录」，分别查看 Earth Engine、Colab 和浏览器的登录入口 |
 | 再次打开或彻底退出 | 左键点击托盘图标恢复窗口，右键选择「退出」结束进程 |
 | 切换云项目 | 点击 Earth Engine 卡片上的项目 ID，选择已配置的项目 |
 | 找到数据库 | 在「用量记录」页点击「查看本机 SQLite 数据库位置」 |
 
-## 连接服务
+## 登录与连接
+
+打开 **账号登录** 查看连接状态和脱敏邮箱。Earth Engine、Colab 和开发者权益页使用独立登录。插件不会读取浏览器 Cookie，也不会要求在插件里填写密码或授权码。
+
+- **Earth Engine** 使用 Google Cloud CLI 的用户 ADC。点击「重新登录」并确认后，会更新本机 ADC，也会影响使用同一 ADC 的其他程序。未找到 gcloud 时可通过安装入口获取 CLI。
+- **Colab** 的「登录 / 验证」会启动官方 CLI。已有登录会被验证，缺少登录时按官方窗口提示授权。
+- **开发者计划** 的「网页登录」打开官方权益页。请确认使用与本机 Colab 绑定相同的 Google 账号。
 
 ### Earth Engine
 
@@ -102,6 +110,16 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 
 只在官方 CLI 窗口输入 Google 授权码。查询不会启动计算运行时。首次连接会把账号散列标识保存到本机配置。若当前账号与配置不匹配，程序仍会显示余额，并暂停向原账号写入记录。
 
+## 领取后同步赠金
+
+1. 打开 **账号权益 → 查看 / 领取**，核对 Google 账号，等待官网的月度赠金卡片加载完毕。领取需要在 Google 页面选择结算账号并确认。
+2. 在[开发者计划权益页](https://me.developers.google.com/benefits)按 <kbd>Ctrl</kbd> + <kbd>A</kbd>，再按 <kbd>Ctrl</kbd> + <kbd>C</kbd>。
+3. 回到插件，点 **同步赠金**，核对预览中的账号、月份、金额和期限后确认。若未显示余额，插件会保留未知状态。可到 [Cloud Billing](https://console.cloud.google.com/billing/credits) 复核。
+
+仅在点击同步时读取剪贴板。支持中文和英文的月度美元赠金卡片，不保存网页原文或结算账号名称。记录按已绑定的 Colab 账号及月份更新。重复同步覆盖同月状态，不会重复累计。已过期或未领取的赠金不计入可用余额，无法识别时保留原记录。
+
+**赠金余额为上次同步时的快照**。领取或消费后请重新同步。定时刷新只查询 GEE 和 Colab，浏览器内的操作不会被后台监听。
+
 ## 提醒与权益
 
 低余额提醒默认在剩余 **10%** 时触发，资格预警默认提前 **90 天**。Colab 的阈值以月配额为基准，当前余额可能高于单月配额。
@@ -115,7 +133,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 | `credits` | 每笔记录包括 `month`、`amount`、`expires`、`status` |
 | 提醒阈值 | `warningPercent` 控制低余额百分比，`warningDays` 控制到期预警天数 |
 
-**定时刷新只查询算力和资产。** 套餐、赠金状态和资格日期来自本机核对记录。可在 [Google 开发者计划](https://me.developers.google.com/benefits) 选择结算账号并应用赠金，抵扣符合条件的 Gemini API、AI Studio、Firebase 或 Google Maps API 用量。Gemini API 预付费账号须先购买预付额度并保持正余额。应用不会自动兑换或绑定账单。
+套餐和资格日期来自本机配置，已同步的赠金优先使用 SQLite 记录。可在 [Google 开发者计划](https://me.developers.google.com/benefits) 选择结算账号并应用赠金，抵扣符合条件的 Gemini API、AI Studio、Firebase 或 Google Maps API 用量。Gemini API 预付费账号须先购买预付额度并保持正余额。应用不会自动兑换或绑定账单。
 
 [赠金规则](https://developers.google.com/profile/help/benefits) · [Gemini API 结算说明](https://ai.google.dev/gemini-api/docs/billing)
 
@@ -123,7 +141,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 
 | 文件 | 内容 |
 | --- | --- |
-| `data/usage.sqlite3` | `gee_readings` 按项目保存读数，`colab_readings` 按账号散列区分，`app_settings` 记录语言选择 |
+| `data/usage.sqlite3` | `gee_readings` 按项目保存读数，`colab_readings` 按账号散列区分，`developer_credits` 保存每月赠金状态与余额，`app_settings` 记录语言、刷新间隔及开关 |
 | `data/benefits.json` | 本机账号标识、套餐、项目与提醒设置 |
 | `data/colab-usage.csv` | 可选的旧版记录，导入后无需重复操作 |
 
@@ -136,6 +154,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 
 ```powershell
 & .\src\gee-quota.ps1 -Once
+& .\src\gee-quota.ps1 -Credits
 & .\src\gee-quota.ps1 -History
 & .\src\gee-quota.ps1 -GeeHistory -Project example-cloud-project
 & .\src\gee-quota.ps1 -ImportCsv .\data\colab-usage.csv
@@ -148,7 +167,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 <details>
 <summary><strong>从旧版升级</strong></summary>
 
-先从托盘退出应用。将原 `%LOCALAPPDATA%\GEE-Colab-Quota` 中的 `usage.sqlite3` 和 `benefits.json` 一起移到项目的 `data/`。遇到同名文件请先核对并备份。Colab CLI 和 Google 登录凭据沿用原位置。已使用项目数据目录的版本可直接重启，首次打开时自动创建语言偏好表。
+先从托盘退出应用。将原 `%LOCALAPPDATA%\GEE-Colab-Quota` 中的 `usage.sqlite3` 和 `benefits.json` 一起移到项目的 `data/`。遇到同名文件请先核对并备份。Colab CLI 和 Google 登录凭据沿用原位置。已使用项目数据目录的版本可直接重启，首次打开时自动补齐设置和赠金表，原有记录保留。
 
 </details>
 
@@ -159,7 +178,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 powershell.exe -NoProfile -STA -File .\tests\QuotaHistory.Tests.ps1
 ```
 
-测试在临时目录验证语言切换与持久化、托盘菜单、SQLite 导入与回滚、账号与项目隔离、日期边界和空值处理，不调用 Google 服务。
+测试在临时目录验证双语赠金识别、账号隔离、刷新间隔与暂停、语言切换、托盘菜单、SQLite 导入与回滚、账号与项目隔离、日期边界和空值处理，不调用 Google 服务。
 
 </details>
 

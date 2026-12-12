@@ -9,6 +9,8 @@
 param(
     [string]$Project,
     [switch]$GeeHistory,
+    [switch]$Credits,
+    [switch]$ConnectGee,
     [string]$ImportCsv,
     [switch]$Once,
     [switch]$GeeOnly,
@@ -49,6 +51,8 @@ if (!$Project) { $Project = @($config.projects)[0].id }
 if (!$Project) { $Project = $env:GOOGLE_CLOUD_PROJECT }
 if ($Project -and $Project -notmatch '^[a-z][a-z0-9-]{4,28}[a-z0-9]$') { throw '云项目 ID 格式不正确。' }
 . (Join-Path $PSScriptRoot 'quota-history.ps1')
+. (Join-Path $PSScriptRoot 'developer-credits.ps1')
+if ($Credits) { Read-DeveloperCredits; return }
 if ($ImportCsv) { Import-ColabHistory $ImportCsv; return }
 if ($History) { Read-ColabHistory; return }
 if ($GeeHistory) { Read-GeeHistory; return }
@@ -73,6 +77,7 @@ function Update-ColabReading {
             RemainingCU = $sample.Balance; CUPerHour = $sample.Rate; ActiveSessions = $sample.Sessions
         }
     }
+    $record | Add-Member -NotePropertyName AccountHint -NotePropertyValue $sample.AccountHint
     $record | Add-Member -NotePropertyName AccountMatched -NotePropertyValue $linked -PassThru
 }
 if ($ConnectColab -or $ColabOnly) { Update-ColabReading; return }
@@ -90,6 +95,28 @@ function Get-GeePeriod([datetime]$Utc) {
         Start = [TimeZoneInfo]::ConvertTimeToUtc($first, $pacific)
         Reset = [TimeZoneInfo]::ConvertTimeToUtc($first.AddMonths(1), $pacific)
     }
+}
+
+function Find-CloudCli {
+    $locations = @(
+        "$env:LOCALAPPDATA\GEE-Colab-Quota\google-cloud-sdk\bin\gcloud.cmd",
+        "$env:LOCALAPPDATA\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd",
+        "$env:ProgramFiles\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd",
+        "${env:ProgramFiles(x86)}\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd"
+    )
+    foreach ($file in $locations) { if (Test-Path -LiteralPath $file -PathType Leaf) { return $file } }
+    (Get-Command gcloud.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+}
+
+function Connect-GeeAccount {
+    $cli = Find-CloudCli
+    if (!$cli) { throw '未找到 Google Cloud CLI，请先安装。' }
+    # This runs only after the user chooses to sign in. Never log or copy the ADC.
+    $login = Start-Process -FilePath $cli -ArgumentList 'auth application-default login --disable-quota-project' -WindowStyle Normal -PassThru
+    try {
+        while (!$login.HasExited) { Start-Sleep -Milliseconds 300 }
+        if ($login.ExitCode -ne 0) { throw 'Google Cloud 登录未完成。' }
+    } finally { $login.Dispose() }
 }
 
 function Get-GoogleHeaders {
@@ -148,6 +175,11 @@ function Get-GeeBalance($Limit, $Used) {
 function Get-GeeSnapshot {
     if (!$Project) { throw '请用 -Project 传入项目 ID，或在本机 benefits.json 中设置项目。' }
     $headers = Get-GoogleHeaders
+    $hint = $null
+    try {
+        $user = Invoke-RestMethod -Uri 'https://www.googleapis.com/oauth2/v2/userinfo?fields=email' -Headers $headers -TimeoutSec 6 -MaximumRedirection 0
+        if ($user.email -match '^(.)(?:[^@]*)@([^@]+)$') { $hint = $Matches[1] + '***@' + $Matches[2] }
+    } catch { } # An ADC without userinfo.email may still read project quotas.
     $now = [datetime]::UtcNow
     $period = Get-GeePeriod $now
     $issues = @()
@@ -178,6 +210,7 @@ function Get-GeeSnapshot {
     $balance = Get-GeeBalance $monthly $usage.Seconds
     $snapshot = [pscustomobject]@{
         Project = $Project
+        AccountHint = $hint
         CheckedUtc = [datetime]::UtcNow
         SampleUtc = $usage.Utc
         ResetUtc = $period.Reset
@@ -198,6 +231,7 @@ function Get-GeeSnapshot {
     $snapshot
 }
 
+if ($ConnectGee) { Connect-GeeAccount; Get-GeeSnapshot; return }
 if ($GeeOnly) { Get-GeeSnapshot; return }
 if ($Once) {
     $snapshot = [ordered]@{ Gee = $null; Colab = $null; GeeError = ''; ColabError = '' }

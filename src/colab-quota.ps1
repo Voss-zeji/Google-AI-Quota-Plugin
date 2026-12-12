@@ -59,11 +59,15 @@ if ($exitStatus -ne 0) {
 }
 $reading = ConvertFrom-ColabUsage ($lines -join ' ')
 $key = ''
+$hint = $null
 if ([string]$identity -match '^Email:\s+(\S+@\S+)\s*$') {
+    $address = $Matches[1].ToLowerInvariant()
+    $hint = $address -replace '^(.)([^@]*)@', '$1***@'
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
-        $email = [Text.Encoding]::UTF8.GetBytes($Matches[1].ToLowerInvariant())
+        $email = [Text.Encoding]::UTF8.GetBytes($address)
         $key = [BitConverter]::ToString($sha.ComputeHash($email)).Replace('-','')
     } finally { $sha.Dispose() }
 }
+$reading | Add-Member -NotePropertyName AccountHint -NotePropertyValue $hint
 $reading | Add-Member -NotePropertyName AccountHash -NotePropertyValue $key -PassThru

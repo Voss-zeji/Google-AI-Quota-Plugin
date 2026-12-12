@@ -132,6 +132,7 @@
             <RadioButton Style="{StaticResource Tab}" x:Name="OverviewTab" Content="{DynamicResource Text.Overview}" IsChecked="True"/>
             <RadioButton Style="{StaticResource Tab}" x:Name="HistoryTab" Content="{DynamicResource Text.History}"/>
             <RadioButton Style="{StaticResource Tab}" x:Name="BenefitsTab" Content="{DynamicResource Text.Benefits}"/>
+            <RadioButton Style="{StaticResource Tab}" x:Name="AccountTab" Content="{DynamicResource Text.Accounts}"/>
           </UniformGrid>
         </Border>
         <ScrollViewer Grid.Row="2" x:Name="Pages" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -260,6 +261,45 @@
                 </StackPanel>
               </Border>
             </StackPanel>
+            <StackPanel x:Name="Accounts" Visibility="Collapsed">
+              <DockPanel Margin="7,0,7,9">
+                <TextBlock DockPanel.Dock="Right" x:Name="Version" Style="{StaticResource Note}" VerticalAlignment="Center"/>
+                <TextBlock Text="{DynamicResource Text.Connections}" Style="{StaticResource Title}"/>
+              </DockPanel>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" x:Name="GeeSignIn" Padding="12,6" Background="#E0246199" Foreground="White"/>
+                    <TextBlock Text="Earth Engine" Style="{StaticResource Title}"/>
+                  </DockPanel>
+                  <TextBlock x:Name="GeeIdentity" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#10535F" Margin="0,7,0,0"/>
+                  <TextBlock x:Name="GeeLoginHint" Style="{StaticResource Note}" Margin="0,4,0,0"/>
+                  <TextBlock x:Name="GeeLoginError" Style="{StaticResource Alert}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" x:Name="ColabSignIn" Content="{DynamicResource Text.ConnectCheck}" Padding="12,6" Background="#E0246199" Foreground="White"/>
+                    <TextBlock Text="Colab" Style="{StaticResource Title}"/>
+                  </DockPanel>
+                  <TextBlock x:Name="ColabIdentity" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#10535F" Margin="0,7,0,0"/>
+                  <TextBlock Text="{DynamicResource Text.ColabLoginHelp}" Style="{StaticResource Note}" Margin="0,4,0,0"/>
+                  <TextBlock x:Name="ColabLoginError" Style="{StaticResource Alert}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" x:Name="BrowserSignIn" Content="{DynamicResource Text.OpenBrowser}" Padding="12,6"/>
+                    <TextBlock Text="{DynamicResource Text.BrowserAccount}" Style="{StaticResource Title}"/>
+                  </DockPanel>
+                  <TextBlock Text="{DynamicResource Text.BrowserHelp}" Style="{StaticResource Note}" Margin="0,9,0,0"/>
+                  <Button x:Name="GoToCredits" Content="{DynamicResource Text.GoToCredits}" Margin="0,11,0,0"/>
+                </StackPanel>
+              </Border>
+              <TextBlock Text="{DynamicResource Text.LoginPrivacy}" Style="{StaticResource Note}" Margin="9,0,9,4"/>
+            </StackPanel>
             <StackPanel x:Name="Benefits" Visibility="Collapsed">
               <Border Style="{StaticResource Card}">
                 <StackPanel>
@@ -278,6 +318,8 @@
                     <TextBlock Text="{DynamicResource Text.CreditsTitle}" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center"/>
                   </DockPanel>
                   <TextBlock x:Name="CreditHint" Style="{StaticResource Note}" Margin="0,8,0,5"/>
+                  <TextBlock x:Name="CreditTotal" FontSize="23" FontWeight="SemiBold" Foreground="#10535F" TextWrapping="Wrap" Margin="0,1,0,3" Visibility="Collapsed"/>
+                  <TextBlock x:Name="CreditStatus" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                   <ItemsControl x:Name="Credits">
                     <ItemsControl.ItemTemplate><DataTemplate>
                       <Border CornerRadius="12" Background="#85FFFFFF" Padding="11,8" Margin="0,4">
@@ -285,12 +327,20 @@
                           <TextBlock Text="{Binding AmountText}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#144D88" Margin="0,0,16,0"/>
                           <StackPanel>
                             <TextBlock Text="{Binding State}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Details}" Style="{StaticResource Note}" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding Deadline}" Style="{StaticResource Note}" Margin="0,2,0,0"/>
                           </StackPanel>
                         </DockPanel>
                       </Border>
                     </DataTemplate></ItemsControl.ItemTemplate>
                   </ItemsControl>
+                  <UniformGrid Columns="2" Margin="0,7,0,0">
+                    <Button x:Name="SyncCredits" Content="{DynamicResource Text.SyncCredits}" Margin="0,0,4,0"
+                            Background="#ED265FA3" Foreground="White" ToolTip="{DynamicResource Text.SyncHelp}"/>
+                    <Button x:Name="Billing" Content="{DynamicResource Text.Billing}" Margin="4,0,0,0"/>
+                  </UniformGrid>
+                  <TextBlock Text="{DynamicResource Text.SyncHelp}" Style="{StaticResource Note}" Margin="0,7,0,0"/>
+                  <TextBlock x:Name="SyncNote" Style="{StaticResource Alert}"/>
                   <TextBlock Text="{DynamicResource Text.CreditUse}" Style="{StaticResource Note}" Margin="0,6,0,0"/>
                   <TextBlock Text="{DynamicResource Text.Prepay}" Style="{StaticResource Note}" Margin="0,5,0,0"/>
                   <Button x:Name="CreditRules" Content="{DynamicResource Text.Rules}" Margin="0,8,0,0"/>
@@ -323,7 +373,16 @@
         <StackPanel Grid.Row="3" Margin="8,7,8,0">
           <DockPanel TextElement.FontSize="13">
             <CheckBox x:Name="Pin" DockPanel.Dock="Right" Content="{DynamicResource Text.Pin}" VerticalContentAlignment="Center" Foreground="#2D4667"/>
-            <CheckBox x:Name="Auto" IsChecked="True" Content="{DynamicResource Text.Auto}" VerticalContentAlignment="Center" Foreground="#2D4667"/>
+            <StackPanel Orientation="Horizontal">
+              <CheckBox x:Name="Auto" IsChecked="True" Content="{DynamicResource Text.Auto}" VerticalContentAlignment="Center" Foreground="#2D4667"/>
+              <Border Background="#BCFFFFFF" BorderBrush="#D0FFFFFF" BorderThickness="1" CornerRadius="9" Padding="3,3" Margin="9,0,5,0">
+                <TextBox x:Name="Minutes" Text="120" Width="48" MaxLength="4" Background="Transparent" Foreground="#19395D"
+                         TextAlignment="Center" VerticalContentAlignment="Center" BorderThickness="0" FontWeight="SemiBold"
+                         ToolTip="{DynamicResource Text.MinutesHint}" AutomationProperties.Name="{DynamicResource Text.MinutesHint}"/>
+              </Border>
+              <TextBlock Text="{DynamicResource Text.Minutes}" VerticalAlignment="Center" Foreground="#2D4667"/>
+              <Button x:Name="SaveTimer" Content="{DynamicResource Text.ApplyInterval}" Margin="7,0,0,0" Padding="10,4" ToolTip="{DynamicResource Text.MinutesHint}"/>
+            </StackPanel>
           </DockPanel>
           <TextBlock x:Name="Status" Style="{StaticResource Note}" Margin="0,8,0,0" Text="{DynamicResource Text.Loading}"/>
         </StackPanel>

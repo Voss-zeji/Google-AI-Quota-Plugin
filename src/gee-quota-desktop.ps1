@@ -18,6 +18,7 @@ foreach ($match in [regex]::Matches($layout, 'x:Name="(\w+)"')) {
     $ui[$name] = $window.FindName($name)
 }
 $state = @{ Plan=Read-QuotaProfile; Account=$false; Exit=$false; Project=$Project; Tray=$null }
+$state.CloudCli = Find-CloudCli
 function Format-QuotaNumber($Value, $Digits = 2) {
     if ($null -eq $Value -or [string]$Value -eq '') { return '—' }
     ([double]$Value).ToString("N$Digits", [cultureinfo]::InvariantCulture)
@@ -75,29 +76,116 @@ function Show-PortfolioDates {
     $ui.AllDates.ToolTip = $txt.DatesHint -f $state.Plan.verified
 }
 
+function Show-Connections {
+    $ui.Version.Text = 'v1.0.1'
+    $ui.GeeIdentity.Text = if ($state.GeeData) {
+        @($txt.Connected, $state.GeeData.AccountHint, $state.Project).Where({ $_ }) -join '  ·  '
+    } elseif ($work.ContainsKey('Gee')) { $txt.Checking } else { $txt.NotVerified }
+    $ui.ColabIdentity.Text = if ($state.Account) {
+        @($txt.Connected, $state.Reading.AccountHint).Where({ $_ }) -join '  ·  '
+    } elseif ($work.ContainsKey('Colab')) { $txt.Checking }
+    elseif ($state.Reading -and !$state.ColabWarning) { $txt.NoMatch } else { $txt.NotVerified }
+    $ui.GeeSignIn.Content = if (!$state.CloudCli) { $txt.GetSdk }
+        elseif ($state.GeeData) { $txt.Reauth } else { $txt.SignInButton }
+    $ui.GeeLoginHint.Text = if ($state.CloudCli) { $txt.GeeLoginHelp } else { $txt.MissingSdk }
+    $ui.GeeSignIn.IsEnabled = !$work.ContainsKey('Gee')
+    $ui.ColabSignIn.IsEnabled = !$work.ContainsKey('Colab')
+    Set-QuotaNote $ui.GeeLoginError (Convert-QuotaMessage $state.GeeWarning)
+    Set-QuotaNote $ui.ColabLoginError (Convert-QuotaMessage $state.ColabWarning)
+}
+
+function Format-CreditCard($Credit) {
+    $expiry = Get-QuotaExpiry $Credit.Expires
+    $status = if ($expiry -and $expiry.Days -lt 0) { 'expired' } else { $Credit.Status }
+    $label = switch ($status) {
+        'pending' { $txt.CreditPending }
+        'applied' { $txt.CreditApplied }
+        'expired' { $txt.CreditExpired }
+        default { Convert-QuotaMessage $Credit.Status }
+    }
+    $detail = if ($null -ne $Credit.Remaining) { $txt.CreditRemaining -f ('$' + (Format-QuotaNumber $Credit.Remaining)) }
+        elseif ($status -eq 'applied') { $txt.CreditUnknown } else { '' }
+    if ($Credit.CheckedCST) {
+        $stamp = ([datetimeoffset]$Credit.CheckedCST).ToString('yyyy-MM-dd HH:mm')
+        $detail = @($detail, ($txt.VerifyTime -f $stamp)).Where({ $_ }) -join '  ·  '
+    }
+    [pscustomobject]@{
+        AmountText = '$' + $Credit.Amount
+        State = "$($Credit.Month)   ·   $label"
+        Details = $detail
+        Deadline = $(if ($expiry) { Format-QuotaExpiry '' $expiry } else { '—' })
+        Available = $(if ($status -eq 'applied') { $Credit.Remaining })
+        Unknown = $status -eq 'applied' -and $null -eq $Credit.Remaining
+    }
+}
+
+function Show-DeveloperCredits {
+    $ui.Credits.ItemsSource = $null
+    $ui.CreditTotal.Visibility = 'Collapsed'
+    $ui.CreditStatus.Text = ''
+    $ui.CreditHint.Text = $txt.CheckCredits
+    $ui.SyncCredits.IsEnabled = $state.Account -and !$work.ContainsKey('Colab')
+    if (!$state.Account) {
+        Set-QuotaNote $ui.SyncNote $txt.CreditAccount
+        return
+    }
+    Set-QuotaNote $ui.SyncNote ''
+    try { $saved = @(Read-DeveloperCredits) }
+    catch { Set-QuotaNote $ui.SyncNote $txt.CreditReadError; return }
+    if (!$saved.Count) {
+        $ui.CreditHint.Text = if ($state.Plan.credits) { $txt.CreditSnapshotOnly } else { $txt.CreditEmpty }
+        $ui.Credits.ItemsSource = @(foreach ($item in $state.Plan.credits) { Format-CreditCard $item })
+        return
+    }
+    $cards = @(foreach ($item in $saved) { Format-CreditCard $item })
+    $ui.Credits.ItemsSource = $cards
+    $ui.CreditHint.Text = $txt.CreditSource
+    $latest = ($saved | Sort-Object CheckedCST -Descending | Select-Object -First 1).CheckedCST
+    $ui.CreditStatus.Text = $txt.CreditLast -f ([datetimeoffset]$latest).ToString('yyyy-MM-dd HH:mm')
+    $known = @($cards | Where-Object { $null -ne $_.Available })
+    if ($known.Count) {
+        $total = ($known | Measure-Object Available -Sum).Sum
+        $label = if ($cards.Unknown -contains $true) { $txt.CreditPartial } else { $txt.CreditTotal }
+        $ui.CreditTotal.Text = $label -f ('$' + (Format-QuotaNumber $total))
+        $ui.CreditTotal.Visibility = 'Visible'
+    }
+}
+
+function Sync-DeveloperCredits {
+    if (!$state.Account -or $work.ContainsKey('Colab')) { return }
+    try {
+        $key = $state.Plan.accountHash
+        $cards = @(ConvertFrom-DeveloperBenefits ([Windows.Clipboard]::GetText()))
+        $preview = foreach ($item in $cards) {
+            $line = Format-CreditCard $item
+            @($line.State,$line.AmountText,$line.Details,$line.Deadline).Where({ $_ }) -join '   '
+        }
+        $question = ($txt.CreditConfirm -f $state.Reading.AccountHint) + [Environment]::NewLine +
+            [Environment]::NewLine + ($preview -join [Environment]::NewLine)
+        if ([Windows.MessageBox]::Show($window,$question,$txt.SyncCredits,'YesNo','Question','No') -ne 'Yes') { return }
+        Save-DeveloperCredits $key $cards
+        Show-DeveloperCredits
+        $ui.CreditStatus.Text += '   ·   ' + ($txt.CreditSaved -f $cards.Count)
+    } catch {
+        $reason = $_.Exception.Message
+        $label = if ($reason -in 'CreditFormat','CreditDuplicate','CreditAccount') { $txt[$reason] } else { $txt.CreditFailure }
+        Set-QuotaNote $ui.SyncNote $label
+    }
+}
+
 function Show-Benefits {
+    Show-DeveloperCredits
     $plan = $state.Plan
     if (!$state.Account -or !$plan.plan) {
         $ui.Subscription.Text = 'Google One'
         $ui.Entitlements.Text = $txt.CheckBenefits
-        $ui.CreditHint.Text = $txt.CheckCredits
         $ui.Checked.Text = $ui.SkillsInfo.Text = ''
-        $ui.Credits.ItemsSource = $null
         return
     }
     $ui.Subscription.Text = $plan.plan
     if ($plan.storageTB) { $ui.Subscription.Text += "  ·  $($plan.storageTB) TB" }
     $ui.Entitlements.Text = $txt.MonthlyAllowance -f (Format-QuotaNumber $plan.monthlyCU 0),(Format-QuotaNumber $plan.monthlyCloudUSD 0)
     $ui.Checked.Text = if ($plan.verified) { $txt.Verified -f $plan.verified } else { '' }
-    $ui.CreditHint.Text = $txt.CreditSnapshot
-    $ui.Credits.ItemsSource = @(foreach ($credit in $plan.credits) {
-        $date = Get-QuotaExpiry $credit.expires
-        [pscustomobject]@{
-            AmountText = '$' + $credit.amount
-            State = "$($credit.month)   ·   $(Convert-QuotaMessage $credit.status)"
-            Deadline = $(if ($date) { Format-QuotaExpiry '' $date } else { '—' })
-        }
-    })
     $ui.SkillsInfo.Text = if ($plan.monthlySkills) { $txt.SkillsInfo -f $plan.monthlySkills } else { '' }
 }
 
@@ -201,7 +289,8 @@ function Show-QuotaHistory {
 
 function Show-QuotaStatus {
     $ui.Status.Text = if ($work.Count -or !$state.Stamp) {
-        if ($state.Connecting) { $txt.SignIn } else { $txt.Loading }
+        if ($state.Connecting -eq 'ConnectGee') { $txt.GeeLoginWait }
+        elseif ($state.Connecting -eq 'ConnectColab') { $txt.SignIn } else { $txt.Loading }
     } else { $txt.Stamp -f $state.Stamp }
     if ($state.PreferenceError) { $ui.Status.Text = $txt[$state.PreferenceError] }
     if ($state.Tray) {
@@ -229,13 +318,14 @@ function Set-QuotaLanguage([ValidateSet('zh','en')][string]$Language) {
     if ($state.ColabLoaded) { Show-ColabReading $state.Reading $state.ColabWarning }
     else { Show-Benefits }
     if ($ui.HistoryTab.IsChecked) { Set-QuotaPage 'HistoryPanel' }
+    Show-Connections
     Show-QuotaStatus
 }
 
 function Switch-QuotaLanguage {
     $language = if ($state.Language -eq 'zh') { 'en' } else { 'zh' }
     $state.PreferenceError = $null
-    try { Save-QuotaLanguage $language } catch { $state.PreferenceError = 'SaveError' }
+    try { Save-QuotaSetting 'language' $language } catch { $state.PreferenceError = 'SaveError' }
     Set-QuotaLanguage $language
 }
 
@@ -254,7 +344,7 @@ $autoRefresh = [Windows.Threading.DispatcherTimer]::new()
 $autoRefresh.Interval = [timespan]::FromHours(2)
 
 function Start-QuotaQuery([string]$Mode) {
-    $service = if ($Mode -eq 'GeeOnly') { 'Gee' } else { 'Colab' }
+    $service = if ($Mode -in 'GeeOnly','ConnectGee') { 'Gee' } else { 'Colab' }
     if ($work.ContainsKey($service)) { return }
     $power = [powershell]::Create()
     [void]$power.AddCommand($entry).AddParameter($Mode, $true).AddParameter('Project', $state.Project)
@@ -263,7 +353,9 @@ function Start-QuotaQuery([string]$Mode) {
     $ui.Refresh.IsEnabled = $false
     $ui.Projects.IsEnabled = !$work.ContainsKey('Gee')
     $ui.Authorize.IsEnabled = !$work.ContainsKey('Colab')
-    $state.Connecting = $Mode -eq 'ConnectColab'
+    if ($Mode -in 'ConnectGee','ConnectColab') { $state.Connecting = $Mode }
+    $ui.SyncCredits.IsEnabled = $state.Account -and !$work.ContainsKey('Colab')
+    Show-Connections
     Show-QuotaStatus
     $poll.Start()
 }
@@ -301,7 +393,10 @@ $poll.Add_Tick({
     }
     $ui.Projects.IsEnabled = !$work.ContainsKey('Gee')
     $ui.Authorize.IsEnabled = !$work.ContainsKey('Colab')
+    Show-Connections
+    $ui.SyncCredits.IsEnabled = $state.Account -and !$work.ContainsKey('Colab')
     if (!$work.Count) {
+        $state.Connecting = $null
         $poll.Stop()
         $ui.Refresh.IsEnabled = $true
         $state.Stamp = [TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow,$beijing).ToString('MM-dd HH:mm:ss')
@@ -311,14 +406,73 @@ $poll.Add_Tick({
 $autoRefresh.Add_Tick({ if ($ui.Auto.IsChecked -and !$work.Count) { Start-QuotaRefresh } })
 $ui.Refresh.Add_Click({ Start-QuotaRefresh })
 $ui.Pin.Add_Click({ $window.Topmost = $ui.Pin.IsChecked })
-$ui.Authorize.Add_Click({ Start-QuotaQuery 'ConnectColab' })
+$ui.Authorize.Add_Click({ $ui.AccountTab.IsChecked = $true })
+function Read-RefreshOptions {
+    $minutes = 120
+    $enable = $true
+    if (!$SelfTest) {
+        try {
+            $saved = Get-QuotaSetting 'refresh_minutes' '120'
+            if ($saved -match '^[1-9]\d{0,3}$' -and [int]$saved -le 1440) { $minutes = [int]$saved }
+            $enable = (Get-QuotaSetting 'auto_refresh' '1') -ne '0'
+        } catch { $state.PreferenceError = 'SettingsError' }
+    }
+    $autoRefresh.Interval = [timespan]::FromMinutes($minutes)
+    $ui.Minutes.Text = [string]$minutes
+    $ui.Auto.IsChecked = $enable
+}
+
+function Set-RefreshSchedule([switch]$Toggle) {
+    $state.PreferenceError = $null
+    try {
+        if ($Toggle) {
+            Save-QuotaSetting 'auto_refresh' ([int]$ui.Auto.IsChecked)
+        } else {
+            $value = $ui.Minutes.Text.Trim()
+            if ($value -notmatch '^[1-9]\d{0,3}$' -or [int]$value -gt 1440) {
+                $state.PreferenceError = 'TimerError'
+                Show-QuotaStatus
+                return
+            }
+            Save-QuotaSetting 'refresh_minutes' $value
+            $autoRefresh.Interval = [timespan]::FromMinutes([int]$value)
+            $ui.Minutes.Text = $value
+        }
+        $autoRefresh.Stop()
+        if ($ui.Auto.IsChecked -and !$SelfTest) { $autoRefresh.Start() }
+    } catch {
+        if ($Toggle) { $ui.Auto.IsChecked = !$ui.Auto.IsChecked }
+        $ui.Minutes.Text = [string]$autoRefresh.Interval.TotalMinutes
+        $state.PreferenceError = 'SettingsError'
+    }
+    Show-QuotaStatus
+    if (!$state.PreferenceError) {
+        $ui.Status.Text = if ($ui.Auto.IsChecked) { $txt.IntervalSaved -f $autoRefresh.Interval.TotalMinutes } else { $txt.Paused }
+    }
+}
+
+$ui.Auto.Add_Click({ Set-RefreshSchedule -Toggle })
+$ui.SaveTimer.Add_Click({ Set-RefreshSchedule })
+$ui.Minutes.Add_KeyDown({ if ($_.Key -eq 'Return') { $_.Handled = $true; Set-RefreshSchedule } })
+$ui.SyncCredits.Add_Click({ Sync-DeveloperCredits })
+$ui.AccountTab.Add_Checked({ Set-QuotaPage 'Accounts' })
+$ui.GoToCredits.Add_Click({ $ui.BenefitsTab.IsChecked = $true })
+$ui.GeeSignIn.Add_Click({
+    $state.CloudCli = Find-CloudCli
+    if (!$state.CloudCli) { Start-Process -FilePath 'https://cloud.google.com/sdk/docs/install'; return }
+    if ([Windows.MessageBox]::Show($window,$txt.ConfirmGee,'Google Cloud','YesNo','Question','No') -eq 'Yes') {
+        Start-QuotaQuery 'ConnectGee'
+    }
+})
+$ui.ColabSignIn.Add_Click({ Start-QuotaQuery 'ConnectColab' })
+
 $ui.OverviewTab.Add_Checked({ Set-QuotaPage 'Overview' })
 $ui.HistoryTab.Add_Checked({ Set-QuotaPage 'HistoryPanel' })
 $ui.ColabRecords.Add_Checked({ Set-QuotaPage 'HistoryPanel' })
 $ui.GeeRecords.Add_Checked({ Set-QuotaPage 'HistoryPanel' })
 $ui.BenefitsTab.Add_Checked({ Set-QuotaPage 'Benefits' })
 function Set-QuotaPage($Name) {
-    foreach ($page in 'Overview','HistoryPanel','Benefits') {
+    foreach ($page in 'Overview','HistoryPanel','Benefits','Accounts') {
         $ui[$page].Visibility = if ($page -eq $Name) { 'Visible' } else { 'Collapsed' }
     }
     $ui.Pages.ScrollToHome()
@@ -329,9 +483,12 @@ function Set-QuotaPage($Name) {
         }
     }
     if ($Name -eq 'Benefits') { Show-PortfolioDates; Show-Benefits }
+    if ($Name -eq 'Accounts') { $state.CloudCli = Find-CloudCli; Show-Connections }
 }
 $links = @{
     Claim='https://me.developers.google.com/benefits'
+    Billing='https://console.cloud.google.com/billing/credits'
+    BrowserSignIn='https://me.developers.google.com/benefits'
     CreditRules='https://developers.google.com/profile/help/benefits'
     Membership='https://one.google.com/manage-membership'
     AllPerks='https://one.google.com/benefits'
@@ -421,6 +578,7 @@ $initialLanguage = 'zh'
 if (!$SelfTest) {
     try { $initialLanguage = Get-QuotaLanguage } catch { $state.PreferenceError = 'LoadingError' }
 }
+Read-RefreshOptions
 Set-QuotaLanguage $initialLanguage
 if ($SelfTest) {
     if ($autoRefresh.Interval.TotalHours -ne 2 -or !$ui.Auto.IsChecked -or ($Project -and !$menu.Items.Count)) { throw 'Refresh or projects' }
@@ -456,7 +614,7 @@ try {
     $state.Tray.Visible = $true
     $window.Show()
     Start-QuotaRefresh
-    $autoRefresh.Start()
+    if ($ui.Auto.IsChecked) { $autoRefresh.Start() }
     $signalTimer.Start()
     [Windows.Threading.Dispatcher]::PushFrame($frame)
 } finally {

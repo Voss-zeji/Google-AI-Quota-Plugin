@@ -72,6 +72,75 @@ try {
         }
     } finally { $state.Tray.Dispose(); $state.Tray = $null }
     'PASS  language resources, desktop and tray switches, persisted preference and unchanged readings'
+    $ui.Minutes.Text = '35'
+    $ui.SaveTimer.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($autoRefresh.Interval.TotalMinutes -ne 35 -or (Get-QuotaSetting 'refresh_minutes' '') -ne '35') { throw 'Refresh interval' }
+    foreach ($bad in '0','1441','2.2','oops') {
+        $ui.Minutes.Text = $bad
+        Set-RefreshSchedule
+        if ($state.PreferenceError -ne 'TimerError' -or $autoRefresh.Interval.TotalMinutes -ne 35) { throw 'Interval validation' }
+    }
+    $ui.Auto.IsChecked = $false
+    Set-RefreshSchedule -Toggle
+    if ((Get-QuotaSetting 'auto_refresh' '1') -ne '0' -or $autoRefresh.IsEnabled) { throw 'Pause' }
+    $ui.Auto.IsChecked = $true
+    $ui.Minutes.Text = '35'
+    Set-RefreshSchedule -Toggle
+    if ((Get-QuotaSetting 'auto_refresh' '0') -ne '1') { throw 'Resume' }
+    $ui.AccountTab.IsChecked = $true
+    if ($ui.Accounts.Visibility -ne 'Visible' -or $ui.Version.Text -ne 'v1.0.1') { throw 'Account navigation' }
+    'PASS  1.0.1 account page, refresh interval, invalid input, pause and resume'
+
+    # Synthetic text only. Do not read the system clipboard or start any login flow.
+    $sampleText = @'
+三月 '40
+每月 $15的生成式 AI 和 Cloud 赠金
+到期时间：2041年3月5日
+选择结算账号
+应用
+Apr '40
+$15 monthly GenAI & Cloud credits
+Expires Apr 5, 2041
+Remaining credit: $0.00
+May 2040
+Monthly $15 GenAI and Cloud developer credits
+Expires on May 5, 2041
+Applied to account
+六月 '40
+每月 $15的生成式 AI 和 Cloud 赠金
+到期时间：2041年6月5日
+剩余赠金：$3.75
+'@
+    $cards = @(ConvertFrom-DeveloperBenefits $sampleText)
+    if ($cards.Count -ne 4 -or $cards[0].Remaining -ne 3.75 -or $cards[0].Month -ne '2040-06' -or
+        $null -ne $cards[1].Remaining -or $cards[1].Status -ne 'applied' -or $null -eq $cards[2].Remaining -or
+        $cards[2].Remaining -ne 0 -or $cards[3].Status -ne 'pending') { throw 'Credit recognition' }
+    foreach ($invalid in @('random text',($sampleText.Replace('$3.75','€3.75')),($sampleText.Replace('$3.75','$99.00')),($sampleText + [Environment]::NewLine + $sampleText))) {
+        $blocked=$false
+        try { [void](ConvertFrom-DeveloperBenefits $invalid) } catch { $blocked=$true }
+        if (!$blocked) { throw 'Ambiguous credits accepted' }
+    }
+    $testProfile = Join-Path $testHome 'benefits.json'
+    '{"accountHash":"fixture","warningPercent":10,"warningDays":90}' | Set-Content -LiteralPath $testProfile -Encoding UTF8
+    $blocked=$false
+    try { Save-DeveloperCredits 'wrong' $cards } catch { $blocked=$true }
+    if (!$blocked) { throw 'Cross-account write' }
+    Save-DeveloperCredits 'fixture' $cards
+    Save-DeveloperCredits 'fixture' $cards
+    $savedCredits = @(Read-DeveloperCredits)
+    if ($savedCredits.Count -ne 4 -or $null -ne $savedCredits[1].Remaining -or $null -eq $savedCredits[2].Remaining) { throw 'Credit history' }
+    $claimed = $sampleText.Replace('选择结算账号','已领取').Replace('应用','剩余赠金：$12.50')
+    Save-DeveloperCredits 'fixture' @(ConvertFrom-DeveloperBenefits $claimed)
+    $state.Plan = Read-QuotaProfile
+    Show-ColabReading ([pscustomobject]@{ObservedCST='2040-06-15 12:00:00 +08:00';RemainingCU='3.25';CUPerHour='0';ActiveSessions='0';AccountMatched=$true})
+    $ui.BenefitsTab.IsChecked = $true
+    if ($ui.Credits.Items.Count -ne 4 -or $ui.CreditTotal.Text -notlike '*$16.25*') { throw 'Claim and balance update' }
+    Set-QuotaLanguage 'en'
+    if ($ui.CreditTotal.Text -notlike 'Known balance*' -or $ui.Credits.Items[3].State -notmatch 'Applied') { throw 'English credit state' }
+    $state.Account=$false
+    Show-DeveloperCredits
+    if ($ui.Credits.Items.Count -or $ui.SyncCredits.IsEnabled) { throw 'Unlinked credits' }
+    'PASS  bilingual credit parsing, validation, status updates, zero vs unknown, persistence and account isolation'
     $db = Open-QuotaDatabase
     try {
         if ($db.Run('PRAGMA integrity_check')[0].integrity_check -ne 'ok') { throw 'SQLite integrity' }
@@ -80,7 +149,7 @@ try {
 } finally {
     $env:GOOGLE_CLOUD_PROJECT = $oldProject
     # Only remove files created inside this test's unique temporary directory.
-    foreach ($file in @($oldCsv, (Join-Path $testHome 'usage.sqlite3'))) {
+    foreach ($file in @($oldCsv, (Join-Path $testHome 'usage.sqlite3'), (Join-Path $testHome 'benefits.json'))) {
         if ((Test-Path -LiteralPath $file) -and (Resolve-Path -LiteralPath $file).ProviderPath -eq $file) {
             Remove-Item -LiteralPath $file
         }

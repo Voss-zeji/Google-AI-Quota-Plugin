@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <strong>English</strong>
+  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases/tag/v1.0.1">v1.0.1</a> &nbsp; · &nbsp; <a href="README.md">简体中文</a> · <strong>English</strong>
   &nbsp; · &nbsp; <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/archive/refs/heads/main.zip">Download ZIP</a>
   &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
   &nbsp; · &nbsp; <a href="#data-and-privacy">Data and privacy</a>
@@ -34,7 +34,7 @@ Browse the last 100 readings per project or account. SQLite keeps the full histo
 
 ### Benefits
 
-Review eligibility dates, plan details and saved credits. Open the official page to claim a credit.
+Check eligibility dates, plans and credit balances. After claiming a credit, copy the official benefits page to sync the new balance.
 
 ### Switch languages
 
@@ -63,12 +63,20 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1
 | Action | How to do it |
 | --- | --- |
 | Update balances | Click **Refresh** or right-click the tray icon and select **Refresh now**. |
-| Keep tracking in the background | Click × to hide the window. Refresh runs every two hours unless you clear the checkbox. |
+| Keep tracking in the background | Click × to hide the window. Clear **Auto-refresh** to pause scheduled queries. |
+| Set the refresh interval | Enter 1–1440 minutes in the footer and press Enter or **Apply**. The default is 120 minutes. Both the interval and enabled state survive restarts. |
+| Sign in | Open **Accounts** to check Earth Engine, Colab and browser sign-in options. |
 | Reopen or quit | Click the tray icon to reopen. Right-click and choose **Quit** to stop the app. |
 | Change the Cloud project | Click the project ID on the Earth Engine card. |
 | Find the database | Open **History** and select **Open SQLite database folder**. |
 
-## Connect a service
+## Sign in and connect
+
+Open **Accounts** to review connection status and masked addresses. The services use separate sessions. The app never reads browser cookies or asks you to type passwords or authorization codes into the dashboard.
+
+- **Earth Engine** uses Google Cloud CLI user ADC. Confirming **Sign in again** replaces the local ADC used by other applications too. If gcloud is missing, use the installation link.
+- **Colab** opens the official CLI when you select **Sign in / verify**. It verifies an existing session or prompts you to sign in.
+- **Developer Program** opens the benefits page in your browser. Check that it uses the same Google account as your linked Colab account.
 
 ### Earth Engine
 
@@ -101,6 +109,16 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 
 Enter the authorization code returned by Google only in the official CLI window. This application does not start a compute runtime. The first connection stores a hashed identifier for the local CLI account in the user configuration. If the signed-in account differs, the current balance remains visible while history writes for the original account are paused.
 
+## Sync claimed credits
+
+1. Open **Benefits → View / claim**. Check the Google account and wait for the monthly credit cards to load. To claim a credit, choose a billing account and confirm on Google.
+2. On the [Developer Program benefits page](https://me.developers.google.com/benefits), press <kbd>Ctrl</kbd> + <kbd>A</kbd> and then <kbd>Ctrl</kbd> + <kbd>C</kbd>.
+3. Click **Sync credits** in the app. Review the account, months, amounts and expiry dates before confirming. Missing balances remain unknown. You can verify them in [Cloud Billing](https://console.cloud.google.com/billing/credits).
+
+The app reads the clipboard only on request. It supports Chinese and English monthly USD credit cards. It never saves the page text or billing account names. Each linked account has one record per month. Syncing again updates that month. Unclaimed and expired credits do not count toward the available total. Unrecognized input leaves prior records intact.
+
+**Credit balances reflect the last sync.** Repeat these steps after a claim or usage. Scheduled refresh checks only GEE and Colab. The app does not monitor your browser.
+
 ## Alerts and benefits
 
 By default, a low-balance warning appears at **10%** remaining. Eligibility reminders start **90 days** before expiry. Colab warnings use your monthly allowance as the baseline. The current balance can exceed that allowance.
@@ -114,7 +132,7 @@ Edit `data/benefits.json` using the [example configuration](benefits.example.jso
 | `credits` | Include `month`, `amount`, `expires` and `status` for each credit. |
 | Reminders | `warningPercent` sets the balance threshold. `warningDays` sets the expiry notice period. |
 
-**Scheduled refresh checks compute and asset usage only.** Plan details, eligibility dates and claim status reflect your last local update. Use [Google Developer Program benefits](https://me.developers.google.com/benefits) to choose a billing account and apply credits to eligible Gemini API, AI Studio, Firebase or Google Maps API usage. Gemini API prepaid accounts require a positive prepaid balance. The app never claims credits or links a billing account for you.
+Plan details and eligibility dates come from your local settings. Synced credits take priority over manually configured ones. Use [Google Developer Program benefits](https://me.developers.google.com/benefits) to choose a billing account and apply credits to eligible Gemini API, AI Studio, Firebase or Google Maps API usage. Gemini API prepaid accounts require a positive prepaid balance. The app never claims credits or links a billing account for you.
 
 [Credit rules](https://developers.google.com/profile/help/benefits) · [Gemini API billing](https://ai.google.dev/gemini-api/docs/billing)
 
@@ -122,7 +140,7 @@ Edit `data/benefits.json` using the [example configuration](benefits.example.jso
 
 | File | Contents |
 | --- | --- |
-| `data/usage.sqlite3` | `gee_readings` groups readings by project, `colab_readings` by account hash, and `app_settings` stores the interface language. |
+| `data/usage.sqlite3` | `gee_readings` groups readings by project, `colab_readings` by account hash, `developer_credits` stores monthly credit balances, and `app_settings` stores the interface language and refresh preferences. |
 | `data/benefits.json` | Local account identifier, plan details, projects and warning thresholds |
 | `data/colab-usage.csv` | Optional legacy history file. Previously imported rows need no further action. |
 
@@ -135,6 +153,7 @@ Each refresh saves a snapshot. Use the latest reading for cumulative usage. Addi
 
 ```powershell
 & .\src\gee-quota.ps1 -Once
+& .\src\gee-quota.ps1 -Credits
 & .\src\gee-quota.ps1 -History
 & .\src\gee-quota.ps1 -GeeHistory -Project example-cloud-project
 & .\src\gee-quota.ps1 -ImportCsv .\data\colab-usage.csv
@@ -147,7 +166,7 @@ Link the correct Colab account before importing. The CSV columns are `ObservedCS
 <details>
 <summary><strong>Upgrade from an older version</strong></summary>
 
-Exit the application from the tray first. Move `usage.sqlite3` and `benefits.json` together from the original `%LOCALAPPDATA%\GEE-Colab-Quota` directory into the project's `data/` directory. You can keep an original CSV file as `data/colab-usage.csv`. Records already imported do not need to be imported again. Check and back up any same-named files before moving data. Colab CLI and Google sign-in credentials remain in their existing locations. If you already use the project data directory, restart the app. It will add the settings table automatically.
+Exit the application from the tray first. Move `usage.sqlite3` and `benefits.json` together from the original `%LOCALAPPDATA%\GEE-Colab-Quota` directory into the project's `data/` directory. You can keep an original CSV file as `data/colab-usage.csv`. Records already imported do not need to be imported again. Check and back up any same-named files before moving data. Colab CLI and Google sign-in credentials remain in their existing locations. If you already use the project data directory, restart the app. It will add the settings and credit tables without removing your history.
 
 </details>
 
@@ -158,7 +177,7 @@ Exit the application from the tray first. Move `usage.sqlite3` and `benefits.jso
 powershell.exe -NoProfile -STA -File .\tests\QuotaHistory.Tests.ps1
 ```
 
-Tests use a temporary directory to verify switching and saving languages, tray controls, SQLite imports and rollback, project and account isolation, date boundaries and missing values. They make no Google requests.
+Tests use a temporary directory to verify credit parsing in both languages, sign-in status, interval settings, language preferences, tray controls, SQLite imports and rollback, project and account isolation, date boundaries and missing values. They make no Google requests.
 
 </details>
 
