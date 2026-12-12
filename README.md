@@ -40,7 +40,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 
 ### 本机配置和权益
 
-配置文件为 `%LOCALAPPDATA%\GEE-Colab-Quota\benefits.json`。可参照 [配置示例](benefits.example.json) 在本机编辑。首次连接前可以把示例复制到此位置，已有配置时保留原来的 `accountHash`。更改项目列表后重启应用。
+配置文件为项目根目录下的 `data/benefits.json`。可参照[配置示例](benefits.example.json)在本机编辑。首次连接前可以把示例复制到此位置，已有配置时保留原来的 `accountHash`。更改项目列表后重启应用。
 
 - `projects` 支持多个项目。按 [项目配置页](https://console.cloud.google.com/earth-engine/configuration) 填写 `tier`、`hours`、`partnerExpires` 和 `noncommercialExpires`。日期用 YYYY-MM-DD，未知值留空或填 null。
 - 在核对套餐后填写 `plan`、`monthlyCU`、`storageTB`、`monthlySkills`、`monthlyCloudUSD`、`verified`。赠金记录 `credits` 每项包含 `month`、`amount`、`expires` 和 `status`。这些字段是本机核对记录，定时刷新只查询算力和资产用量。
@@ -50,7 +50,11 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 
 ## 数据与查询
 
-查询记录保存在 `%LOCALAPPDATA%\GEE-Colab-Quota\usage.sqlite3`。数据库包含 `gee_readings` 和 `colab_readings` 两张表。GEE 按项目保存，Colab 按账号散列分隔。每次刷新记录一份快照，累计用量不能把不同快照相加。界面显示最近 100 条，命令行可查询完整记录。
+查询记录保存在项目根目录下的 `data/usage.sqlite3`。数据库包含 `gee_readings` 和 `colab_readings` 两张表。GEE 按项目保存，Colab 按账号散列分隔。每次刷新记录一份快照，累计用量不能把不同快照相加。界面显示最近 100 条，命令行可查询完整记录。
+
+旧版升级时，先从托盘退出应用，把原 `%LOCALAPPDATA%\GEE-Colab-Quota` 中的 `usage.sqlite3` 和 `benefits.json` 一起移到项目的 `data/`。可将原始 CSV 保留为 `data/colab-usage.csv`，已导入的记录无需再次导入。遇到同名文件请先核对并备份。Colab CLI 和 Google 登录凭据沿用原位置。
+
+默认路径以脚本所在项目为准。从其他目录启动也会使用同一份数据。需要隔离测试时可传入 `-DataDirectory` 指定独立的数据目录。整个 `data/` 已被 Git 忽略。
 
 ```powershell
 & .\src\gee-quota.ps1 -Once
@@ -68,4 +72,4 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 powershell.exe -NoProfile -STA -File .\tests\QuotaHistory.Tests.ps1
 ```
 
-测试在临时用户目录验证 SQLite 导入、回滚、账号与项目隔离、零值与缺失值、日期边界和桌面控件，不调用 Google 服务。
+测试在独立的临时数据目录验证 SQLite 导入、回滚、账号与项目隔离、零值与缺失值、日期边界和桌面控件，不调用 Google 服务。

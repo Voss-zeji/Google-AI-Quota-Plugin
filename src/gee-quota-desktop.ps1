@@ -186,6 +186,7 @@ function Start-QuotaQuery([string]$Mode) {
     if ($work.ContainsKey($service)) { return }
     $power = [powershell]::Create()
     [void]$power.AddCommand($entry).AddParameter($Mode, $true).AddParameter('Project', $state.Project)
+    [void]$power.AddParameter('DataDirectory', $quotaHome)
     $work[$service] = @{ Power = $power; Result = $power.BeginInvoke() }
     $ui.Refresh.IsEnabled = $false
     $ui.Projects.IsEnabled = !$work.ContainsKey('Gee')

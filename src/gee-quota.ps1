@@ -19,13 +19,18 @@ param(
     [ValidateRange(0, 1000000000)][decimal]$Rate,
     [ValidateRange(0, 1000000)][int]$Sessions,
     [datetimeoffset]$ObservedAt = [datetimeoffset]::Now,
-    [switch]$SelfTest
+    [switch]$SelfTest,
+    [string]$DataDirectory
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $pacific = [TimeZoneInfo]::FindSystemTimeZoneById('Pacific Standard Time')
 $beijing = [TimeZoneInfo]::FindSystemTimeZoneById('China Standard Time')
-$quotaHome = Join-Path $env:LOCALAPPDATA 'GEE-Colab-Quota'
+$quotaHome = if ($DataDirectory) {
+    $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DataDirectory)
+} else {
+    Join-Path (Split-Path -Parent $PSScriptRoot) 'data'
+}
 $profilePath = Join-Path $quotaHome 'benefits.json'
 function Read-QuotaProfile {
     if (!(Test-Path -LiteralPath $profilePath)) {
