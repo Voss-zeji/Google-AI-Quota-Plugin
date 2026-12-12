@@ -32,67 +32,86 @@ function Get-ProjectProfile {
     $state.Plan.projects | Where-Object id -eq $state.Project | Select-Object -First 1
 }
 
-function Show-PortfolioDates {
-    $item = Get-ProjectProfile
-    $message = @()
-    if ($item.partnerExpires) {
-        $expiry = Get-QuotaExpiry $item.partnerExpires
-        if ($expiry.Days -le $state.Plan.warningDays) {
-            $message += "Partner   ·   $($expiry.Date) 到期   ·   $($expiry.Hint)"
-        }
+Import-LocalizedData -BindingVariable catalog -BaseDirectory $PSScriptRoot -FileName 'strings.psd1'
+$txt = @{}
+
+function Convert-QuotaMessage([string]$Message) {
+    if (!$Message -or $state.Language -ne 'en') { return $Message }
+    $parts = foreach ($part in $Message.Split('。')) {
+        $term = $part.Trim()
+        if (!$term) { continue }
+        if ($catalog.English.ContainsKey($term)) { $catalog.English[$term] } else { $term }
     }
-    if ($item.noncommercialExpires) {
-        $expiry = Get-QuotaExpiry $item.noncommercialExpires
-        if ($expiry.Days -le $state.Plan.warningDays) {
-            $message += "非商业资格   ·   $($expiry.Date) 到期   ·   $($expiry.Hint)"
+    $parts -join ' '
+}
+
+function Format-QuotaExpiry($Label, $Expiry) {
+    if (!$Expiry.Date) { return "$Label  ·  $($txt.DateError)" }
+    $hint = if ($Expiry.Days -lt 0) { $txt.Expired }
+        elseif ($Expiry.Days -eq 0) { $txt.DueToday }
+        elseif ($Expiry.Days -eq 1) { $txt.DueTomorrow }
+        else { $txt.DaysLeft -f $Expiry.Days }
+    if ($Label) { return $txt.Due -f $Label,$Expiry.Date,$hint }
+    $line = $txt.CreditExpiry -f $Expiry.Date
+    if ($Expiry.Days -le $state.Plan.warningDays) { $line += "   ·   $hint" }
+    $line
+}
+
+function Show-PortfolioDates {
+    $message = @()
+    $dates = foreach ($p in $state.Plan.projects) {
+        "$($p.id)   ·   $(Convert-QuotaMessage $p.tier)"
+        foreach ($kind in 'Partner','Noncommercial') {
+            $expiry = Get-QuotaExpiry $p.($kind + 'Expires')
+            if (!$expiry) { continue }
+            $line = Format-QuotaExpiry $txt[$kind] $expiry
+            if ($p.id -eq $state.Project -and $expiry.Days -le $state.Plan.warningDays) { $message += $line }
+            $line
         }
     }
     $ui.ExpiryLabel.Text = $message -join [Environment]::NewLine
     $ui.Expiry.Visibility = if ($message.Count) { 'Visible' } else { 'Collapsed' }
-    $dates = foreach ($p in $state.Plan.projects) {
-        "$($p.id)   ·   $($p.tier)"
-        if ($p.partnerExpires) { "Partner 到期  $($p.partnerExpires)   ·   $((Get-QuotaExpiry $p.partnerExpires).Hint)" }
-        if ($p.noncommercialExpires) { "非商业资格到期  $($p.noncommercialExpires)   ·   $((Get-QuotaExpiry $p.noncommercialExpires).Hint)" }
-    }
     $ui.AllDates.Text = $dates -join [Environment]::NewLine
-    $ui.AllDates.ToolTip = '资格日期来自 Google Cloud 控制台，核对日期 ' + $state.Plan.verified
+    $ui.AllDates.ToolTip = $txt.DatesHint -f $state.Plan.verified
 }
 
 function Show-Benefits {
     $plan = $state.Plan
     if (!$state.Account -or !$plan.plan) {
         $ui.Subscription.Text = 'Google One'
-        $ui.Entitlements.Text = '尚未核对当前账号的权益，请前往官方页面查看。'
-        $ui.CreditHint.Text = '请在 Google 开发者计划核实账号权益。'
+        $ui.Entitlements.Text = $txt.CheckBenefits
+        $ui.CreditHint.Text = $txt.CheckCredits
         $ui.Checked.Text = $ui.SkillsInfo.Text = ''
         $ui.Credits.ItemsSource = $null
         return
     }
-    $ui.Subscription.Text = "$($plan.plan)  ·  $($plan.storageTB) TB"
-    $ui.Entitlements.Text = "Colab 每月含 $($plan.monthlyCU) CU，开发者赠金每月 " + '$' + $plan.monthlyCloudUSD + '。'
-    $ui.Checked.Text = "权益核对日期  $($plan.verified)   ·   续订日以订阅平台为准"
-    $ui.CreditHint.Text = '以下为核对当日的赠金记录，领取状态请在官网确认。'
+    $ui.Subscription.Text = $plan.plan
+    if ($plan.storageTB) { $ui.Subscription.Text += "  ·  $($plan.storageTB) TB" }
+    $ui.Entitlements.Text = $txt.MonthlyAllowance -f (Format-QuotaNumber $plan.monthlyCU 0),(Format-QuotaNumber $plan.monthlyCloudUSD 0)
+    $ui.Checked.Text = if ($plan.verified) { $txt.Verified -f $plan.verified } else { '' }
+    $ui.CreditHint.Text = $txt.CreditSnapshot
     $ui.Credits.ItemsSource = @(foreach ($credit in $plan.credits) {
         $date = Get-QuotaExpiry $credit.expires
-        $deadline = $date.Date + ' 到期'
-        if ($date.Days -le $plan.warningDays) { $deadline += '   ·   ' + $date.Hint }
         [pscustomobject]@{
             AmountText = '$' + $credit.amount
-            State = "$($credit.month)   ·   $($credit.status)"
-            Deadline = $deadline
+            State = "$($credit.month)   ·   $(Convert-QuotaMessage $credit.status)"
+            Deadline = $(if ($date) { Format-QuotaExpiry '' $date } else { '—' })
         }
     })
-    $ui.SkillsInfo.Text = "Google Skills 每月 $($plan.monthlySkills) 点，可用于课程和实验。"
+    $ui.SkillsInfo.Text = if ($plan.monthlySkills) { $txt.SkillsInfo -f $plan.monthlySkills } else { '' }
 }
 
 function Show-GeeSnapshot($Data, $Warning = '') {
+    $state.GeeData = $Data
+    $state.GeeWarning = $Warning
+    $Warning = Convert-QuotaMessage $Warning
     $item = Get-ProjectProfile
-    $ui.Projects.Content = if ($state.Project) { $state.Project + '    ▾' } else { '尚未设置项目' }
-    $ui.Projects.ToolTip = if ($state.Project) { '切换云项目' } else { '使用 -Project 或本机配置指定 Google Cloud 项目。' }
-    $ui.Tier.Text = if (!$item) { '等级待核对' }
-        elseif ($item.hours -and $Data.LimitHours -and $item.hours -ne $Data.LimitHours) { '额度变更，请核对' }
-        elseif ($item.partnerExpires -and (Get-QuotaExpiry $item.partnerExpires).Days -lt 0) { 'Partner 待复核' }
-        else { $item.tier }
+    $ui.Projects.Content = if ($state.Project) { $state.Project + '    ▾' } else { $txt.NoProject }
+    $ui.Projects.ToolTip = if ($state.Project) { $txt.SwitchProject } else { $txt.ProjectTip }
+    $ui.Tier.Text = if (!$item) { $txt.NoTier }
+        elseif ($item.hours -and $Data.LimitHours -and $item.hours -ne $Data.LimitHours) { $txt.TierChanged }
+        elseif ($item.partnerExpires -and (Get-QuotaExpiry $item.partnerExpires).Days -lt 0) { $txt.PartnerCheck }
+        else { Convert-QuotaMessage $item.tier }
     $ui.Remaining.Text = Format-QuotaNumber $Data.RemainingHours
     $pct = $Data.RemainingPercent
     $ui.Percentage.Text = if ($null -ne $pct) { '{0:N1}%' -f $pct } else { '—' }
@@ -106,50 +125,54 @@ function Show-GeeSnapshot($Data, $Warning = '') {
     }
     $low = Test-QuotaLow $Data.RemainingHours $Data.LimitHours $state.Plan.warningPercent
     $ui.Arc.Stroke = if ($low) { '#D66525' } else { $window.Resources['Ocean'] }
-    $ui.RingLabel.Text = if ($low) { '余量低' } else { '剩余' }
+    $ui.RingLabel.Text = if ($low) { $txt.Low } else { $txt.Remaining }
     $ui.Remaining.Foreground = if ($low) { '#9D3918' } else { '#162C4D' }
-    $ui.Used.Text = '已用  ' + (Format-QuotaNumber $Data.UsedHours)
-    $ui.Limit.Text = '上限  ' + (Format-QuotaNumber $Data.LimitHours 0)
+    $ui.Used.Text = $txt.Used + '  ' + (Format-QuotaNumber $Data.UsedHours)
+    $ui.Limit.Text = $txt.Limit + '  ' + (Format-QuotaNumber $Data.LimitHours 0)
     $ui.Reset.Text = if ($Data.ResetUtc) {
-        '下次重置  ' + [TimeZoneInfo]::ConvertTimeFromUtc($Data.ResetUtc,$beijing).ToString('MM-dd HH:mm')
+        $txt.Reset + '  ' + [TimeZoneInfo]::ConvertTimeFromUtc($Data.ResetUtc,$beijing).ToString('MM-dd HH:mm')
     } else { '' }
     $ui.Sample.Text = if ($Data.SampleUtc) {
-        '用量上报  ' + [TimeZoneInfo]::ConvertTimeFromUtc($Data.SampleUtc,$beijing).ToString('MM-dd HH:mm')
-    } else { '暂无用量时间' }
+        $txt.Reported + '  ' + [TimeZoneInfo]::ConvertTimeFromUtc($Data.SampleUtc,$beijing).ToString('MM-dd HH:mm')
+    } else { $txt.NoSample }
     $ui.Space.Text = if ($Data.StorageLimitBytes) {
         '{0:N2} GiB' -f (($Data.StorageLimitBytes - $Data.StorageBytes) / 1GB)
     } else { '—' }
-    $ui.Space.ToolTip = if ($Data.StorageLimitBytes) { '存储总量  {0:N0} GiB' -f ($Data.StorageLimitBytes / 1GB) }
+    $ui.Space.ToolTip = if ($Data.StorageLimitBytes) { $txt.TotalSpace -f ($Data.StorageLimitBytes / 1GB) }
     $ui.Files.Text = if ($Data.AssetLimit) {
         '{0:N0} / {1:N0}' -f ($Data.AssetLimit - $Data.Assets), $Data.AssetLimit
     } else { '—' }
     $ui.Daily.Text = if ($null -eq $Data.DailyLimitSeconds) { '—' }
-        elseif ($Data.DailyLimitSeconds -eq [long]::MaxValue) { '未设上限' }
-        else { '{0:N2} 小时' -f ($Data.DailyLimitSeconds / 3600) }
+        elseif ($Data.DailyLimitSeconds -eq [long]::MaxValue) { $txt.NoCap }
+        else { $txt.Hours -f ($Data.DailyLimitSeconds / 3600) }
     if ($Data.SampleUtc -and ([datetime]::UtcNow - $Data.SampleUtc).TotalHours -ge 1) {
-        $Warning = '用量已超过一小时未更新。' + $Warning
+        $Warning = $txt.Stale + $Warning
     }
-    Set-QuotaNote $ui.GeeNote ($Warning + $Data.Notes)
+    Set-QuotaNote $ui.GeeNote ($Warning + (Convert-QuotaMessage $Data.Notes))
     Show-PortfolioDates
 }
 
 function Show-ColabReading($Reading, $Warning = '') {
+    $state.ColabLoaded = $true
+    $state.Reading = $Reading
+    $state.ColabWarning = $Warning
+    $Warning = Convert-QuotaMessage $Warning
     $state.Account = [bool]$Reading.AccountMatched
     $ui.Balance.Text = Format-QuotaNumber $Reading.RemainingCU
     $ui.Rate.Text = Format-QuotaNumber $Reading.CUPerHour
     $ui.Sessions.Text = Format-QuotaNumber $Reading.ActiveSessions 0
     $ui.CuState.Text = if ($Reading) {
-        $prefix = if ($Warning) { '历史记录' } else { '查询于' }
+        $prefix = if ($Warning) { $txt.LastRecord } else { $txt.CheckedAt }
         "$prefix  " + ([datetimeoffset]$Reading.ObservedCST).ToString('MM-dd HH:mm')
-    } else { '尚无记录' }
+    } else { $txt.NoReading }
     $ui.Authorize.Visibility = if ($Warning) { 'Visible' } else { 'Collapsed' }
-    $ui.Plan.Text = if ($state.Account -and $state.Plan.plan) { $state.Plan.plan } else { '套餐待核对' }
-    $ui.Monthly.Text = if ($state.Account -and $state.Plan.monthlyCU) { "每月含 $($state.Plan.monthlyCU) CU" } else { '' }
+    $ui.Plan.Text = if ($state.Account -and $state.Plan.plan) { $state.Plan.plan } else { $txt.NoPlan }
+    $ui.Monthly.Text = if ($state.Account -and $state.Plan.monthlyCU) { $txt.MonthlyCU -f $state.Plan.monthlyCU } else { '' }
     $low = $state.Account -and (Test-QuotaLow ([double]$Reading.RemainingCU) $state.Plan.monthlyCU $state.Plan.warningPercent)
     $ui.Balance.Foreground = if ($low) { '#A63908' } else { '#2C3663' }
-    if ($low) { $Warning = "余额已降至每月配额的 $($state.Plan.warningPercent)% 或以下，请留意运行中的会话。" }
+    if ($low) { $Warning = $txt.LowCU -f $state.Plan.warningPercent }
     if (!$Warning -and !$state.Account) {
-        $Warning = '未匹配本机账号，未写入记录。首次使用请点击授权。'
+        $Warning = $txt.NoLink
         $ui.Authorize.Visibility = 'Visible'
     }
     Set-QuotaNote $ui.CuNote $Warning
@@ -159,11 +182,12 @@ function Show-ColabReading($Reading, $Warning = '') {
 function Show-QuotaHistory {
     $gee = $ui.GeeRecords.IsChecked
     $columns = $ui.Readings.View.Columns
-    $titles = if ($gee) { '剩余小时','已用小时','余量' } else { '剩余 CU','CU / 小时','会话' }
+    $columns[0].Header = $txt.Time
+    $titles = if ($gee) { $txt.LeftHours,$txt.UsedHours,$txt.LeftPct } else { $txt.RemainingCU,$txt.Hourly,$txt.Count }
     foreach ($i in 1..3) { $columns[$i].Header = $titles[$i-1] }
     $rows = if ($gee) { Read-GeeHistory -Limit 100 -ProjectId $state.Project } else { Read-ColabHistory -Limit 100 }
-    $label = if ($gee) { $state.Project } else { 'Colab 计算单元' }
-    $ui.HistorySummary.Text = "$label  ·  北京时间  ·  最近 100 条"
+    $label = if ($gee) { $state.Project } else { $txt.ColabUnits }
+    $ui.HistorySummary.Text = $txt.HistorySummary -f $label
     $ui.Readings.ItemsSource = @(foreach ($r in $rows) {
         $time = ([datetimeoffset]$r.ObservedCST).ToString('yyyy-MM-dd HH:mm:ss')
         if ($gee) {
@@ -174,6 +198,54 @@ function Show-QuotaHistory {
         }
     })
 }
+
+function Show-QuotaStatus {
+    $ui.Status.Text = if ($work.Count -or !$state.Stamp) {
+        if ($state.Connecting) { $txt.SignIn } else { $txt.Loading }
+    } else { $txt.Stamp -f $state.Stamp }
+    if ($state.PreferenceError) { $ui.Status.Text = $txt[$state.PreferenceError] }
+    if ($state.Tray) {
+        $label = if ($state.ColabWarning) { $txt.CachedLabel } else { 'Colab' }
+        $state.Tray.Text = "GEE  $($ui.Remaining.Text) EECU h    |    $label  $($ui.Balance.Text) CU"
+    }
+}
+
+function Set-QuotaLanguage([ValidateSet('zh','en')][string]$Language) {
+    $state.Language = $Language
+    $index = [int]($Language -eq 'en')
+    foreach ($key in $catalog.Labels.Keys) {
+        $txt[$key] = $catalog.Labels[$key][$index]
+        $window.Resources["Text.$key"] = $txt[$key]
+    }
+    if ($state.Tray) {
+        $items = $state.Tray.ContextMenuStrip.Items
+        $items[0].Text = $txt.OpenApp
+        $items[1].Text = $txt.RefreshNow
+        $items[2].Text = $txt.Language
+        $items[3].Text = $txt.Exit
+    }
+    # Repaint existing values without querying Google or adding a new sample.
+    Show-GeeSnapshot $state.GeeData $state.GeeWarning
+    if ($state.ColabLoaded) { Show-ColabReading $state.Reading $state.ColabWarning }
+    else { Show-Benefits }
+    if ($ui.HistoryTab.IsChecked) { Set-QuotaPage 'HistoryPanel' }
+    Show-QuotaStatus
+}
+
+function Switch-QuotaLanguage {
+    $language = if ($state.Language -eq 'zh') { 'en' } else { 'zh' }
+    $state.PreferenceError = $null
+    try { Save-QuotaLanguage $language } catch { $state.PreferenceError = 'SaveError' }
+    Set-QuotaLanguage $language
+}
+
+$ui.SwitchLanguage.Add_Click({ Switch-QuotaLanguage })
+$window.Add_PreviewKeyDown({
+    if ($_.Key -eq 'L' -and [Windows.Input.Keyboard]::Modifiers -eq 'Control') {
+        $_.Handled = $true
+        if (!$_.IsRepeat) { Switch-QuotaLanguage }
+    }
+})
 
 $work = @{}
 $poll = [Windows.Threading.DispatcherTimer]::new()
@@ -191,7 +263,8 @@ function Start-QuotaQuery([string]$Mode) {
     $ui.Refresh.IsEnabled = $false
     $ui.Projects.IsEnabled = !$work.ContainsKey('Gee')
     $ui.Authorize.IsEnabled = !$work.ContainsKey('Colab')
-    $ui.Status.Text = if ($Mode -eq 'ConnectColab') { '打开官方窗口中的 Google 链接，仅在该窗口粘贴授权码。' } else { '正在查询…' }
+    $state.Connecting = $Mode -eq 'ConnectColab'
+    Show-QuotaStatus
     $poll.Start()
 }
 
@@ -231,12 +304,8 @@ $poll.Add_Tick({
     if (!$work.Count) {
         $poll.Stop()
         $ui.Refresh.IsEnabled = $true
-        $stamp = [TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow,$beijing).ToString('MM-dd HH:mm:ss')
-        $ui.Status.Text = "最近查询  $stamp   ·   北京时间   ·   关闭后保留在托盘"
-        if ($state.Tray) {
-            $cuLabel = if ($ui.CuState.Text -like '历史记录*') { 'Colab 上次' } else { 'Colab' }
-            $state.Tray.Text = "GEE  $($ui.Remaining.Text) EECU h    |    $cuLabel  $($ui.Balance.Text) CU"
-        }
+        $state.Stamp = [TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow,$beijing).ToString('MM-dd HH:mm:ss')
+        Show-QuotaStatus
     }
 })
 $autoRefresh.Add_Tick({ if ($ui.Auto.IsChecked -and !$work.Count) { Start-QuotaRefresh } })
@@ -256,7 +325,7 @@ function Set-QuotaPage($Name) {
     if ($Name -eq 'HistoryPanel') {
         try { Show-QuotaHistory } catch {
             $ui.Readings.ItemsSource = $null
-            $ui.HistorySummary.Text = '无法读取本机历史记录。'
+            $ui.HistorySummary.Text = $txt.HistoryError
         }
     }
     if ($Name -eq 'Benefits') { Show-PortfolioDates; Show-Benefits }
@@ -322,7 +391,7 @@ $signalTimer.Add_Tick({
 
 function New-QuotaTray {
     $icon = [Windows.Forms.NotifyIcon]::new()
-    $icon.Text = '算力额度 · Earth Engine / Colab'
+    $icon.Text = $txt.WindowTitle
     $bitmap = [Drawing.Bitmap]::new(32,32)
     $canvas = [Drawing.Graphics]::FromImage($bitmap)
     $pen = [Drawing.Pen]::new([Drawing.Color]::White,2.8)
@@ -335,19 +404,24 @@ function New-QuotaTray {
         $icon.Icon = [Drawing.Icon]::FromHandle($bitmap.GetHicon())
     } finally { $canvas.Dispose(); $pen.Dispose(); $bitmap.Dispose() }
     $popup = [Windows.Forms.ContextMenuStrip]::new()
-    $open = $popup.Items.Add('打开算力额度')
+    $open = $popup.Items.Add([string]$txt.OpenApp)
     $open.Add_Click({ Restore-QuotaWindow })
-    $refresh = $popup.Items.Add('立即刷新')
+    $refresh = $popup.Items.Add([string]$txt.RefreshNow)
     $refresh.Add_Click({ if (!$work.Count) { Start-QuotaRefresh } })
-    $quit = $popup.Items.Add('退出')
+    $languageItem = $popup.Items.Add([string]$txt.Language)
+    $languageItem.Add_Click({ Switch-QuotaLanguage })
+    $quit = $popup.Items.Add([string]$txt.Exit)
     $quit.Add_Click({ $state.Exit = $true; $window.Close() })
     $icon.ContextMenuStrip = $popup
     $icon.Add_MouseClick({ if ($_.Button -eq 'Left') { Restore-QuotaWindow } })
     $icon
 }
 
-Show-GeeSnapshot $null
-Show-Benefits
+$initialLanguage = 'zh'
+if (!$SelfTest) {
+    try { $initialLanguage = Get-QuotaLanguage } catch { $state.PreferenceError = 'LoadingError' }
+}
+Set-QuotaLanguage $initialLanguage
 if ($SelfTest) {
     if ($autoRefresh.Interval.TotalHours -ne 2 -or !$ui.Auto.IsChecked -or ($Project -and !$menu.Items.Count)) { throw 'Refresh or projects' }
     Show-GeeSnapshot ([pscustomobject]@{RemainingPercent=5;RemainingHours=5;LimitHours=100})
@@ -362,9 +436,18 @@ if ($SelfTest) {
     if ($ui.Credits.Items.Count -or $ui.Monthly.Text) { throw 'Different account' }
     $testTray = New-QuotaTray
     try {
-        if ($testTray.ContextMenuStrip.Items.Count -ne 3) { throw 'Tray menu' }
+        $state.Tray = $testTray
+        if ($testTray.ContextMenuStrip.Items.Count -ne 4) { throw 'Tray menu' }
+        Set-QuotaLanguage 'en'
+        if ($ui.OverviewTab.Content -ne 'Overview' -or $ui.SwitchLanguage.Content -ne '中文' -or
+            $testTray.ContextMenuStrip.Items[3].Text -ne 'Quit' -or $ui.CuNote.Text -notlike 'Account not linked*') {
+            throw 'English UI'
+        }
+        Set-QuotaLanguage 'zh'
+        if ($ui.OverviewTab.Content -ne '额度概览' -or $ui.SwitchLanguage.Content -ne 'English') { throw 'Chinese UI' }
+        $state.Tray = $null
     } finally { $testTray.Dispose() }
-    'PASS  desktop, account match, warnings, two-hour timer and tray menu'
+    'PASS  bilingual desktop and tray, account match, warnings and two-hour timer'
     return
 }
 

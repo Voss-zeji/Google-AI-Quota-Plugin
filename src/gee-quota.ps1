@@ -211,11 +211,10 @@ function Get-QuotaExpiry($Date, $Today = [TimeZoneInfo]::ConvertTimeFromUtc([dat
     if (!$Date) { return }
     $deadline = [datetime]::MinValue
     if (![datetime]::TryParseExact($Date,'yyyy-MM-dd',[cultureinfo]::InvariantCulture,[Globalization.DateTimeStyles]::None,[ref]$deadline)) {
-        return [pscustomobject]@{ Days=0; Hint='日期格式有误，请核对'; Date='未知' }
+        return [pscustomobject]@{ Days=0; Date=$null }
     }
     $days = ($deadline - $Today).Days
-    $hint = if ($days -lt 0) { '原到期日已过，请复核' } elseif ($days -eq 0) { '今天到期' } else { "还剩 $days 天" }
-    [pscustomobject]@{ Days=$days; Hint=$hint; Date=$Date }
+    [pscustomobject]@{ Days=$days; Date=$Date }
 }
 
 function Test-QuotaLow($Available, $Full, $Threshold) {

@@ -12,6 +12,14 @@ try {
     . $entry -SelfTest -DataDirectory $testHome
     if ($quotaHome -ne $testHome) { throw 'Test data directory was not isolated' }
     if (Test-Path -LiteralPath $historyPath) { throw 'Initialization should be offline' }
+    if ((Get-QuotaLanguage) -ne 'zh') { throw 'Default language' }
+    foreach ($key in $catalog.Labels.Keys) {
+        $pair = $catalog.Labels[$key]
+        if ($pair.Count -ne 2 -or !$pair[0] -or !$pair[1]) { throw "Missing translation for $key" }
+    }
+    foreach ($match in [regex]::Matches($layout, 'DynamicResource Text\.(\w+)')) {
+        if (!$catalog.Labels.ContainsKey($match.Groups[1].Value)) { throw "Missing WPF resource $match" }
+    }
     $csv = @(
         'ObservedCST,RemainingCU,CUPerHour,ActiveSessions,Source'
         "2024-03-01 08:00:00 +08:00,1.25,0,0,Demo's 读数"
@@ -44,6 +52,26 @@ try {
     if (@(Read-GeeHistory -ProjectId 'other-cloud-project').Count) { throw 'Project isolation' }
     [void](Save-ColabReading 3 1 1 ([datetimeoffset]::Now) 'manual' 'another-user')
     if (@(Read-ColabHistory).Count -ne 2) { throw 'Account isolation' }
+    $state.Stamp = '04-02 11:00:00'
+    $state.Project = $demo.Project
+    Show-GeeSnapshot $demo
+    Show-ColabReading $rows[0] 'Colab 尚未连接，请点击授权。'
+    $ui.HistoryTab.IsChecked = $true
+    $ui.GeeRecords.IsChecked = $true
+    $state.Tray = New-QuotaTray
+    try {
+        $ui.SwitchLanguage.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        if ((Get-QuotaLanguage) -ne 'en' -or $ui.GeeRecords.IsChecked -ne $true -or
+            !$ui.HistoryTab.IsChecked -or $ui.Readings.View.Columns[1].Header -ne 'Hours left' -or
+            $ui.CuNote.Text -notlike 'Click Connect*' -or $ui.Status.Text -notmatch 'UTC\+8' -or
+            $ui.Readings.Items.Count -ne 1 -or $ui.Balance.Text -ne '0.00') { throw 'English switch or cached data' }
+        $state.Tray.ContextMenuStrip.Items[2].PerformClick()
+        if ((Get-QuotaLanguage) -ne 'zh' -or $ui.Readings.View.Columns[1].Header -ne '剩余小时' -or
+            $state.Project -ne $demo.Project -or $work.Count -or @(Read-ColabHistory).Count -ne 2) {
+            throw 'Tray switch, project selection or unintended refresh'
+        }
+    } finally { $state.Tray.Dispose(); $state.Tray = $null }
+    'PASS  language resources, desktop and tray switches, persisted preference and unchanged readings'
     $db = Open-QuotaDatabase
     try {
         if ($db.Run('PRAGMA integrity_check')[0].integrity_check -ne 'ok') { throw 'SQLite integrity' }

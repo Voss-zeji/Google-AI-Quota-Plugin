@@ -1,6 +1,6 @@
 ﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="算力额度 · GEE 和 Colab" Width="510" Height="754"
+        Title="{DynamicResource Text.WindowTitle}" Width="510" Height="754"
         AllowsTransparency="True" WindowStyle="None" Background="Transparent"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         FontFamily="Inter, Noto Sans SC, Segoe UI, Microsoft YaHei UI" FontSize="14" Foreground="#162C4D"
@@ -109,11 +109,14 @@
       <Grid Margin="16,15,16,14">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <DockPanel x:Name="DragBar" Background="Transparent" Margin="5,0,1,13">
-          <Button x:Name="HideApp" DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE8BB;" ToolTip="关闭到系统托盘" AutomationProperties.Name="关闭到系统托盘"/>
-          <Button x:Name="Minimize" DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE921;" ToolTip="最小化" AutomationProperties.Name="最小化"/>
-          <Button x:Name="Refresh" DockPanel.Dock="Right" Padding="12,7" Margin="0,0,7,0" ToolTip="立即更新 GEE 和 Colab">
-            <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE72C;" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="刷新"/></StackPanel>
+          <Button x:Name="HideApp" DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE8BB;" ToolTip="{DynamicResource Text.TrayHide}" AutomationProperties.Name="{DynamicResource Text.TrayHide}"/>
+          <Button x:Name="Minimize" DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE921;" ToolTip="{DynamicResource Text.Minimize}" AutomationProperties.Name="{DynamicResource Text.Minimize}"/>
+          <Button x:Name="Refresh" DockPanel.Dock="Right" Padding="12,7" Margin="0,0,7,0" ToolTip="{DynamicResource Text.RefreshHint}">
+            <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE72C;" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="{DynamicResource Text.Refresh}"/></StackPanel>
           </Button>
+          <Button x:Name="SwitchLanguage" DockPanel.Dock="Right" Margin="0,0,6,0" Padding="10,7"
+                  Content="{DynamicResource Text.Language}" ToolTip="{DynamicResource Text.LanguageTip}"
+                  AutomationProperties.Name="{DynamicResource Text.Language}" AutomationProperties.AcceleratorKey="Ctrl+L"/>
           <StackPanel Orientation="Horizontal">
             <Grid Width="34" Height="34">
               <Ellipse Fill="{StaticResource Ocean}"/>
@@ -121,14 +124,14 @@
               <Path Data="M17,17 L23,12" Stroke="White" StrokeThickness="2.4" StrokeEndLineCap="Round"/>
               <Ellipse Width="5" Height="5" Fill="White"/>
             </Grid>
-            <TextBlock Text="算力额度" FontWeight="SemiBold" FontSize="20" Margin="10,0,0,1" VerticalAlignment="Center"/>
+            <TextBlock Text="{DynamicResource Text.AppTitle}" FontWeight="SemiBold" FontSize="19" Margin="10,0,0,1" VerticalAlignment="Center"/>
           </StackPanel>
         </DockPanel>
         <Border Grid.Row="1" CornerRadius="21" Background="#56FFFFFF" BorderThickness="1" BorderBrush="#84FFFFFF" Padding="3" Margin="3,0,3,12">
           <UniformGrid Rows="1">
-            <RadioButton Style="{StaticResource Tab}" x:Name="OverviewTab" Content="额度概览" IsChecked="True"/>
-            <RadioButton Style="{StaticResource Tab}" x:Name="HistoryTab" Content="用量记录"/>
-            <RadioButton Style="{StaticResource Tab}" x:Name="BenefitsTab" Content="账号权益"/>
+            <RadioButton Style="{StaticResource Tab}" x:Name="OverviewTab" Content="{DynamicResource Text.Overview}" IsChecked="True"/>
+            <RadioButton Style="{StaticResource Tab}" x:Name="HistoryTab" Content="{DynamicResource Text.History}"/>
+            <RadioButton Style="{StaticResource Tab}" x:Name="BenefitsTab" Content="{DynamicResource Text.Benefits}"/>
           </UniformGrid>
         </Border>
         <ScrollViewer Grid.Row="2" x:Name="Pages" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -143,16 +146,16 @@
                     <TextBlock Text="Earth Engine" Style="{StaticResource Title}"/>
                   </DockPanel>
                   <Button x:Name="Projects" HorizontalAlignment="Left" Margin="-4,1,0,0" Padding="3,2" BorderBrush="Transparent"
-                          Background="Transparent" Foreground="#435C79" ToolTip="切换云项目" AutomationProperties.Name="切换云项目"/>
+                          Background="Transparent" Foreground="#435C79" ToolTip="{DynamicResource Text.SwitchProject}" AutomationProperties.Name="{DynamicResource Text.SwitchProject}"/>
                   <Grid Margin="0,8,0,10">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="112"/></Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="本月剩余  ·  EECU 小时" Style="{StaticResource Note}"/>
+                      <TextBlock Text="{DynamicResource Text.MonthlyLeft}" Style="{StaticResource Note}"/>
                       <TextBlock x:Name="Remaining" FontSize="41" FontWeight="SemiBold" Text="—" Margin="-1,0,0,1"/>
                       <StackPanel Orientation="Horizontal">
-                        <TextBlock x:Name="Used" Style="{StaticResource Note}" Text="已用  —"/>
+                        <TextBlock x:Name="Used" Style="{StaticResource Note}" Text="{DynamicResource Text.UsedPlaceholder}"/>
                         <TextBlock Text="  /  " Style="{StaticResource Note}"/>
-                        <TextBlock x:Name="Limit" Style="{StaticResource Note}" Text="上限  —"/>
+                        <TextBlock x:Name="Limit" Style="{StaticResource Note}" Text="{DynamicResource Text.LimitPlaceholder}"/>
                       </StackPanel>
                     </StackPanel>
                     <Grid Grid.Column="1" Width="106" Height="106">
@@ -161,29 +164,29 @@
                       <Path x:Name="Arc" Stroke="{StaticResource Ocean}" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                         <TextBlock x:Name="Percentage" FontSize="20" FontWeight="SemiBold" Text="—" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="RingLabel" Style="{StaticResource Note}" FontSize="11" HorizontalAlignment="Center" Text="剩余"/>
+                        <TextBlock x:Name="RingLabel" Style="{StaticResource Note}" FontSize="11" HorizontalAlignment="Center" Text="{DynamicResource Text.Remaining}"/>
                       </StackPanel>
                     </Grid>
                   </Grid>
                   <DockPanel>
                     <TextBlock x:Name="Reset" DockPanel.Dock="Right" Style="{StaticResource Note}"/>
-                    <TextBlock x:Name="Sample" Style="{StaticResource Note}" Text="等待 Google 上报"/>
+                    <TextBlock x:Name="Sample" Style="{StaticResource Note}" Text="{DynamicResource Text.Waiting}"/>
                   </DockPanel>
                   <Border Background="#7CFFFFFF" Height="1" Margin="0,11"/>
                   <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="1.25*"/><ColumnDefinition Width=".83*"/></Grid.ColumnDefinitions>
                     <StackPanel>
-                      <TextBlock Text="可用存储" Style="{StaticResource Note}"/><TextBlock x:Name="Space" FontWeight="SemiBold" Margin="0,3,0,0" Text="—"/>
+                      <TextBlock Text="{DynamicResource Text.Storage}" Style="{StaticResource Note}"/><TextBlock x:Name="Space" FontWeight="SemiBold" Margin="0,3,0,0" Text="—"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1">
-                      <TextBlock Text="可新增资产" Style="{StaticResource Note}"/><TextBlock x:Name="Files" FontWeight="SemiBold" Margin="0,3,0,0" Text="—"/>
+                      <TextBlock Text="{DynamicResource Text.Assets}" Style="{StaticResource Note}"/><TextBlock x:Name="Files" FontWeight="SemiBold" Margin="0,3,0,0" Text="—"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                      <TextBlock Text="每日上限" Style="{StaticResource Note}"/><TextBlock x:Name="Daily" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,3,0,0" Text="—"/>
+                      <TextBlock Text="{DynamicResource Text.Daily}" Style="{StaticResource Note}"/><TextBlock x:Name="Daily" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,3,0,0" Text="—"/>
                     </StackPanel>
                   </Grid>
                   <TextBlock x:Name="GeeNote" Style="{StaticResource Alert}"/>
-                  <Button x:Name="Expiry" Foreground="#8A3B0B" Background="#CBFFF0D6" Margin="0,13,0,0" Padding="11,8" HorizontalContentAlignment="Stretch" Visibility="Collapsed" ToolTip="到 Google Cloud 核对或续期">
+                  <Button x:Name="Expiry" Foreground="#8A3B0B" Background="#CBFFF0D6" Margin="0,13,0,0" Padding="11,8" HorizontalContentAlignment="Stretch" Visibility="Collapsed" ToolTip="{DynamicResource Text.RenewHint}">
                     <DockPanel>
                       <TextBlock DockPanel.Dock="Right" Text="↗" FontWeight="Bold"/>
                       <TextBlock x:Name="ExpiryLabel" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -194,25 +197,25 @@
               <Border Style="{StaticResource Card}">
                 <StackPanel>
                   <DockPanel>
-                    <Button x:Name="Authorize" DockPanel.Dock="Right" Content="授权" Padding="10,4" Visibility="Collapsed" ToolTip="启动官方 Colab CLI 授权"/>
+                    <Button x:Name="Authorize" DockPanel.Dock="Right" Content="{DynamicResource Text.Authorize}" Padding="10,4" Visibility="Collapsed" ToolTip="{DynamicResource Text.AuthorizeHint}"/>
                     <TextBlock x:Name="Plan" DockPanel.Dock="Right" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,5,0"/>
                     <TextBlock Text="Colab" Style="{StaticResource Title}"/>
                   </DockPanel>
                   <Grid Margin="0,6,0,7">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="1.37*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width=".66*"/></Grid.ColumnDefinitions>
                     <StackPanel>
-                      <TextBlock Text="账号余额" Style="{StaticResource Note}"/>
+                      <TextBlock Text="{DynamicResource Text.Balance}" Style="{StaticResource Note}"/>
                       <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="Balance" FontSize="31" FontWeight="SemiBold" Text="—"/>
                         <TextBlock Text="CU" FontWeight="SemiBold" Margin="6,0,0,5" VerticalAlignment="Bottom"/>
                       </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1">
-                      <TextBlock Text="消耗率  ·  CU/小时" Style="{StaticResource Note}"/>
+                      <TextBlock Text="{DynamicResource Text.Rate}" Style="{StaticResource Note}"/>
                       <TextBlock x:Name="Rate" FontSize="21" FontWeight="SemiBold" Text="—" Margin="0,9,0,0"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                      <TextBlock Text="有效会话" Style="{StaticResource Note}"/>
+                      <TextBlock Text="{DynamicResource Text.Sessions}" Style="{StaticResource Note}"/>
                       <TextBlock x:Name="Sessions" FontSize="21" FontWeight="SemiBold" Text="—" Margin="0,9,0,0"/>
                     </StackPanel>
                   </Grid>
@@ -233,7 +236,7 @@
                       <RadioButton x:Name="GeeRecords" Content="Earth Engine" Style="{StaticResource Tab}"/>
                     </UniformGrid>
                   </Border>
-                  <TextBlock x:Name="HistorySummary" Style="{StaticResource Note}" Margin="0,5,0,10" Text="按北京时间倒序排列"/>
+                  <TextBlock x:Name="HistorySummary" Style="{StaticResource Note}" Margin="0,5,0,10" Text="{DynamicResource Text.Sorted}"/>
                   <ListView x:Name="Readings" Height="364" Background="Transparent" FontSize="13" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Auto">
                     <ListView.Resources>
                       <Style TargetType="GridViewColumnHeader">
@@ -247,13 +250,13 @@
                       </Style>
                     </ListView.Resources>
                     <ListView.View><GridView AllowsColumnReorder="False">
-                      <GridViewColumn Header="查询时间" Width="166" DisplayMemberBinding="{Binding Time}"/>
-                      <GridViewColumn Header="剩余 CU" Width="87" DisplayMemberBinding="{Binding Balance}"/>
-                      <GridViewColumn Header="CU / 小时" Width="85" DisplayMemberBinding="{Binding Usage}"/>
-                      <GridViewColumn Header="会话" Width="57" DisplayMemberBinding="{Binding Detail}"/>
+                      <GridViewColumn Header="{DynamicResource Text.Time}" Width="166" DisplayMemberBinding="{Binding Time}"/>
+                      <GridViewColumn Header="{DynamicResource Text.RemainingCU}" Width="87" DisplayMemberBinding="{Binding Balance}"/>
+                      <GridViewColumn Header="{DynamicResource Text.Hourly}" Width="85" DisplayMemberBinding="{Binding Usage}"/>
+                      <GridViewColumn Header="{DynamicResource Text.Count}" Width="57" DisplayMemberBinding="{Binding Detail}"/>
                     </GridView></ListView.View>
                   </ListView>
-                  <Button x:Name="OpenLogs" Content="查看本机 SQLite 数据库位置  ↗" Margin="0,5,0,0"/>
+                  <Button x:Name="OpenLogs" Content="{DynamicResource Text.OpenFolder}" Margin="0,5,0,0"/>
                 </StackPanel>
               </Border>
             </StackPanel>
@@ -261,8 +264,8 @@
               <Border Style="{StaticResource Card}">
                 <StackPanel>
                   <DockPanel>
-                    <Button x:Name="Membership" Content="管理会员 ↗" DockPanel.Dock="Right"/>
-                    <TextBlock x:Name="Subscription" Style="{StaticResource Title}" Text="Google One"/>
+                    <Button x:Name="Membership" Content="{DynamicResource Text.Manage}" DockPanel.Dock="Right"/>
+                    <TextBlock x:Name="Subscription" TextWrapping="Wrap" Style="{StaticResource Title}" Text="Google One"/>
                   </DockPanel>
                   <TextBlock x:Name="Entitlements" Style="{StaticResource Note}" Margin="0,7,0,0"/>
                   <TextBlock x:Name="Checked" Style="{StaticResource Note}" Margin="0,5,0,0"/>
@@ -271,8 +274,8 @@
               <Border Style="{StaticResource Card}">
                 <StackPanel>
                   <DockPanel>
-                    <Button x:Name="Claim" Content="查看 / 领取 ↗" Background="#ED265FA3" Foreground="White" DockPanel.Dock="Right"/>
-                    <TextBlock Text="GenAI 与 Cloud 赠金" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center"/>
+                    <Button x:Name="Claim" Content="{DynamicResource Text.Redeem}" Background="#ED265FA3" Foreground="White" DockPanel.Dock="Right"/>
+                    <TextBlock Text="{DynamicResource Text.CreditsTitle}" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center"/>
                   </DockPanel>
                   <TextBlock x:Name="CreditHint" Style="{StaticResource Note}" Margin="0,8,0,5"/>
                   <ItemsControl x:Name="Credits">
@@ -288,29 +291,29 @@
                       </Border>
                     </DataTemplate></ItemsControl.ItemTemplate>
                   </ItemsControl>
-                  <TextBlock Text="可用于符合条件的 Gemini API、AI Studio、Firebase 和地图 API 用量。先在官网选择结算账号并应用赠金。" Style="{StaticResource Note}" Margin="0,6,0,0"/>
-                  <TextBlock Text="使用 Gemini API 预付费时，须先购买预付额度并保持正余额。赠金优先抵扣，具体范围以结算页为准。" Style="{StaticResource Note}" Margin="0,5,0,0"/>
-                  <Button x:Name="CreditRules" Content="查看 Google 官方抵扣规则  ↗" Margin="0,8,0,0"/>
+                  <TextBlock Text="{DynamicResource Text.CreditUse}" Style="{StaticResource Note}" Margin="0,6,0,0"/>
+                  <TextBlock Text="{DynamicResource Text.Prepay}" Style="{StaticResource Note}" Margin="0,5,0,0"/>
+                  <Button x:Name="CreditRules" Content="{DynamicResource Text.Rules}" Margin="0,8,0,0"/>
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource Card}">
                 <StackPanel>
                   <DockPanel>
-                    <Button x:Name="EarthSettings" DockPanel.Dock="Right" Content="核对项目 ↗"/>
-                    <TextBlock Text="Earth Engine 资格" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center"/>
+                    <Button x:Name="EarthSettings" DockPanel.Dock="Right" Content="{DynamicResource Text.Review}"/>
+                    <TextBlock Text="{DynamicResource Text.Eligibility}" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center"/>
                   </DockPanel>
                   <TextBlock x:Name="AllDates" Style="{StaticResource Note}" Margin="0,6,0,0" LineHeight="21"/>
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource Card}">
                 <StackPanel>
-                  <TextBlock Text="更多权益" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                  <TextBlock Text="{DynamicResource Text.Additional}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
                   <TextBlock x:Name="SkillsInfo" Style="{StaticResource Note}" Margin="0,0,0,8"/>
                   <UniformGrid Columns="2">
                     <Button x:Name="Skills" Content="Google Skills  ↗" Margin="0,0,4,6"/>
                     <Button x:Name="Studio" Content="Google AI Studio  ↗" Margin="4,0,0,6"/>
                     <Button x:Name="Gemini" Content="Gemini  ↗" Margin="0,0,4,6"/>
-                    <Button x:Name="AllPerks" Content="全部会员福利  ↗" Margin="4,0,0,6"/>
+                    <Button x:Name="AllPerks" Content="{DynamicResource Text.Membership}" Margin="4,0,0,6"/>
                   </UniformGrid>
                 </StackPanel>
               </Border>
@@ -319,10 +322,10 @@
         </ScrollViewer>
         <StackPanel Grid.Row="3" Margin="8,7,8,0">
           <DockPanel TextElement.FontSize="13">
-            <CheckBox x:Name="Pin" DockPanel.Dock="Right" Content="置顶" VerticalContentAlignment="Center" Foreground="#2D4667"/>
-            <CheckBox x:Name="Auto" IsChecked="True" Content="每 2 小时刷新" VerticalContentAlignment="Center" Foreground="#2D4667"/>
+            <CheckBox x:Name="Pin" DockPanel.Dock="Right" Content="{DynamicResource Text.Pin}" VerticalContentAlignment="Center" Foreground="#2D4667"/>
+            <CheckBox x:Name="Auto" IsChecked="True" Content="{DynamicResource Text.Auto}" VerticalContentAlignment="Center" Foreground="#2D4667"/>
           </DockPanel>
-          <TextBlock x:Name="Status" Style="{StaticResource Note}" Margin="0,8,0,0" Text="正在查询…"/>
+          <TextBlock x:Name="Status" Style="{StaticResource Note}" Margin="0,8,0,0" Text="{DynamicResource Text.Loading}"/>
         </StackPanel>
       </Grid>
     </Grid>

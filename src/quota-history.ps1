@@ -8,6 +8,7 @@ function Open-QuotaDatabase {
     [void][IO.Directory]::CreateDirectory($quotaHome)
     $db = [QuotaDatabase]::new($historyPath)
     try {
+        [void]$db.Run('CREATE TABLE IF NOT EXISTS app_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)')
         [void]$db.Run(@'
 CREATE TABLE IF NOT EXISTS colab_readings (
   id INTEGER PRIMARY KEY, account_key TEXT NOT NULL, observed_cst TEXT NOT NULL,
@@ -26,6 +27,23 @@ CREATE TABLE IF NOT EXISTS gee_readings (
         [void]$db.Run('CREATE INDEX IF NOT EXISTS colab_time ON colab_readings(account_key, observed_cst DESC)')
         $db
     } catch { $db.Dispose(); throw }
+}
+
+function Get-QuotaLanguage {
+    if (!(Test-Path -LiteralPath $historyPath)) { return 'zh' }
+    $db = Open-QuotaDatabase
+    try {
+        $row = $db.Run("SELECT value FROM app_settings WHERE name='language'")
+        if ($row.Count -and $row[0].value -eq 'en') { return 'en' }
+        'zh'
+    } finally { $db.Dispose() }
+}
+
+function Save-QuotaLanguage([ValidateSet('zh','en')][string]$Language) {
+    $db = Open-QuotaDatabase
+    try {
+        [void]$db.Run("INSERT OR REPLACE INTO app_settings (name,value) VALUES ('language',?)", $Language)
+    } finally { $db.Dispose() }
 }
 
 function Get-HistoryAccount {
