@@ -1,0 +1,20 @@
+{
+  "verified": "",
+  "plan": "",
+  "storageTB": null,
+  "monthlyCU": null,
+  "monthlySkills": null,
+  "monthlyCloudUSD": null,
+  "warningDays": 90,
+  "warningPercent": 10,
+  "credits": [],
+  "projects": [
+    {
+      "id": "example-cloud-project",
+      "tier": "待核对",
+      "hours": null,
+      "partnerExpires": null,
+      "noncommercialExpires": null
+    }
+  ]
+}
