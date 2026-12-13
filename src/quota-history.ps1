@@ -10,6 +10,15 @@ function Open-QuotaDatabase {
     try {
         [void]$db.Run('CREATE TABLE IF NOT EXISTS app_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)')
         [void]$db.Run(@'
+CREATE TABLE IF NOT EXISTS creative_usage (
+  account_key TEXT NOT NULL, service TEXT NOT NULL CHECK(service IN ('Gemini','Notebook','Flow')),
+  checked_cst TEXT NOT NULL, session_pct INTEGER CHECK(session_pct BETWEEN 0 AND 100),
+  week_pct INTEGER CHECK(week_pct BETWEEN 0 AND 100), session_reset TEXT, week_reset TEXT,
+  flow_points INTEGER CHECK(flow_points>=0), daily_points INTEGER CHECK(daily_points BETWEEN 0 AND flow_points),
+  extra_points INTEGER CHECK(extra_points>=0), monthly_cap INTEGER, daily_cap INTEGER,
+  PRIMARY KEY(account_key,service))
+'@)
+        [void]$db.Run(@'
 CREATE TABLE IF NOT EXISTS developer_credits (
   account_key TEXT NOT NULL, grant_month TEXT NOT NULL, issued_cents INTEGER NOT NULL CHECK(issued_cents>0),
   remaining_cents INTEGER CHECK(remaining_cents BETWEEN 0 AND issued_cents),

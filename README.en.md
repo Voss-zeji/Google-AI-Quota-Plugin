@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases/tag/v1.0.1">v1.0.1</a> &nbsp; · &nbsp; <a href="README.md">简体中文</a> · <strong>English</strong>
+  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases">Releases</a> &nbsp; · &nbsp; <a href="README.md">简体中文</a> · <strong>English</strong>
   &nbsp; · &nbsp; <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/archive/refs/heads/main.zip">Download ZIP</a>
   &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
   &nbsp; · &nbsp; <a href="#data-and-privacy">Data and privacy</a>
@@ -30,7 +30,7 @@ Check monthly EECU hours, free storage, asset slots and Colab usage. See when Go
 
 ### History
 
-Browse the last 100 readings per project or account. SQLite keeps the full history on your PC.
+Track use from the first local reading with a cumulative curve and a daily heatmap. Switch to the latest 100 readings for details.
 
 ### Benefits
 
@@ -68,7 +68,35 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1
 | Sign in | Open **Accounts** to check Earth Engine, Colab and browser sign-in options. |
 | Reopen or quit | Click the tray icon to reopen. Right-click and choose **Quit** to stop the app. |
 | Change the Cloud project | Click the project ID on the Earth Engine card. |
-| Find the database | Open **History** and select **Open SQLite database folder**. |
+| Find the database | Open **History → Readings** and select **Open SQLite database folder**. |
+
+## Usage trends and calendar
+
+Choose Earth Engine or Colab under **History**. The first local reading for the selected project or account sets the baseline. The curve shows cumulative observed changes. Click a calendar day for its usage and the number of comparable intervals. Use the arrows to change months. **Readings** shows the latest 100 snapshots.
+
+| Service | Method |
+| --- | --- |
+| Earth Engine | Add increases in EECU hours used within the same quota period. Ignore repeated reports and restart the baseline after a reset or downward correction. |
+| Colab | Add decreases in the CU balance. Account top-ups do not count as usage. Expired credits can also reduce the balance. |
+
+Dates follow Beijing time (UTC+8). Intervals crossing midnight count toward the later check. Gaps longer than 24 hours are excluded. Darker cells show higher observed use within each service. The palest shade means zero. White means no comparable readings. Muted dates fall outside the recorded range.
+
+## Media and research
+
+<table><tr>
+<td width="50%"><img src="results/activity.en.png" alt="Usage curve and clickable heatmap with sample data"></td>
+<td width="50%"><img src="results/creative.en.png" alt="Sample Flow, Gemini and NotebookLM quotas"></td>
+</tr></table>
+
+Open a service from **Media & AI**, verify the account in your browser and copy the complete usage panel. Select **Sync** on that service's card and review the preview. The app opens the official site in your default browser. You control generation, uploads and purchases there.
+
+| Card | Where to check | What the numbers mean |
+| --- | --- | --- |
+| [Google Flow](https://flow.google.com/) | Click **View usage** and copy the [Flow activity page](https://one.google.com/ai/activity?utm_source=flow&utm_medium=web&utm_campaign=flow_ai_credits_page). | The balance includes today's remaining Flow credits. Extra AI credits are separate. Video costs depend on generation settings. [Learn more](https://support.google.com/flow/answer/16526234) |
+| [Gemini](https://gemini.google.com/app) | Copy the current and weekly sections from [Usage limits](https://gemini.google.com/usage). | Remaining percentages are derived from reported usage. Image, video and music requests use varying amounts of compute. [Learn more](https://support.google.com/gemini/answer/16275805) |
+| [NotebookLM / Gemini Notebook](https://notebook.google.com/) | In the top right, open **Settings → Usage** and copy the session and weekly readings. | This service has its own remaining percentages and reset times. [Learn more](https://support.google.com/gemininotebook/answer/17670842) |
+
+The app reads the clipboard only on request and stores parsed values under the linked account. All reset times assume your browser displays UTC+8. Cards flag low balances and prompt you to sync again after a reset or day change. Scheduled checks cover only Earth Engine and Colab.
 
 ## Sign in and connect
 
@@ -140,7 +168,7 @@ Plan details and eligibility dates come from your local settings. Synced credits
 
 | File | Contents |
 | --- | --- |
-| `data/usage.sqlite3` | `gee_readings` groups readings by project, `colab_readings` by account hash, `developer_credits` stores monthly credit balances, and `app_settings` stores the interface language and refresh preferences. |
+| `data/usage.sqlite3` | `gee_readings` groups readings by project, `colab_readings` by account hash, `creative_usage` holds media and research snapshots, `developer_credits` stores monthly credit balances, and `app_settings` stores the interface language and refresh preferences. |
 | `data/benefits.json` | Local account identifier, plan details, projects and warning thresholds |
 | `data/colab-usage.csv` | Optional legacy history file. Previously imported rows need no further action. |
 
@@ -154,6 +182,7 @@ Each refresh saves a snapshot. Use the latest reading for cumulative usage. Addi
 ```powershell
 & .\src\gee-quota.ps1 -Once
 & .\src\gee-quota.ps1 -Credits
+& .\src\gee-quota.ps1 -CreativeUsage
 & .\src\gee-quota.ps1 -History
 & .\src\gee-quota.ps1 -GeeHistory -Project example-cloud-project
 & .\src\gee-quota.ps1 -ImportCsv .\data\colab-usage.csv

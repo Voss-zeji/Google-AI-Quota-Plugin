@@ -19,6 +19,14 @@ foreach ($match in [regex]::Matches($layout, 'x:Name="(\w+)"')) {
 }
 $state = @{ Plan=Read-QuotaProfile; Account=$false; Exit=$false; Project=$Project; Tray=$null }
 $state.CloudCli = Find-CloudCli
+. (Join-Path $PSScriptRoot 'usage-activity.ps1')
+foreach ($service in 'Gemini','Notebook') {
+    $meters = $ui[$service+'Meters']
+    [void]$meters.ApplyTemplate()
+    foreach ($part in 'CurrentPct','CurrentBar','CurrentReset','WeekPct','WeekBar','WeekReset') {
+        $ui[$service+$part] = $meters.Template.FindName($part,$meters)
+    }
+}
 function Format-QuotaNumber($Value, $Digits = 2) {
     if ($null -eq $Value -or [string]$Value -eq '') { return '—' }
     ([double]$Value).ToString("N$Digits", [cultureinfo]::InvariantCulture)
@@ -77,7 +85,7 @@ function Show-PortfolioDates {
 }
 
 function Show-Connections {
-    $ui.Version.Text = 'v1.0.1'
+    $ui.Version.Text = 'v1.0.2'
     $ui.GeeIdentity.Text = if ($state.GeeData) {
         @($txt.Connected, $state.GeeData.AccountHint, $state.Project).Where({ $_ }) -join '  ·  '
     } elseif ($work.ContainsKey('Gee')) { $txt.Checking } else { $txt.NotVerified }
@@ -273,9 +281,14 @@ function Show-QuotaHistory {
     $columns[0].Header = $txt.Time
     $titles = if ($gee) { $txt.LeftHours,$txt.UsedHours,$txt.LeftPct } else { $txt.RemainingCU,$txt.Hourly,$txt.Count }
     foreach ($i in 1..3) { $columns[$i].Header = $titles[$i-1] }
-    $rows = if ($gee) { Read-GeeHistory -Limit 100 -ProjectId $state.Project } else { Read-ColabHistory -Limit 100 }
+    $all = @(if ($gee) { Read-GeeHistory -ProjectId $state.Project } else { Read-ColabHistory })
+    $rows = $all | Select-Object -First 100
     $label = if ($gee) { $state.Project } else { $txt.ColabUnits }
     $ui.HistorySummary.Text = $txt.HistorySummary -f $label
+    $ui.ActivitySource.Text = $label
+    $ui.Details.Content = if ($ui.RawPanel.Visibility -eq 'Visible') { $txt.Trends } else { $txt.RawReadings }
+    $ui.ActivityEmpty.Text = $txt.NeedSamples
+    Show-Activity $all $gee
     $ui.Readings.ItemsSource = @(foreach ($r in $rows) {
         $time = ([datetimeoffset]$r.ObservedCST).ToString('yyyy-MM-dd HH:mm:ss')
         if ($gee) {
@@ -317,6 +330,7 @@ function Set-QuotaLanguage([ValidateSet('zh','en')][string]$Language) {
     Show-GeeSnapshot $state.GeeData $state.GeeWarning
     if ($state.ColabLoaded) { Show-ColabReading $state.Reading $state.ColabWarning }
     else { Show-Benefits }
+    Show-CreativeUsage
     if ($ui.HistoryTab.IsChecked) { Set-QuotaPage 'HistoryPanel' }
     Show-Connections
     Show-QuotaStatus
@@ -351,6 +365,9 @@ function Start-QuotaQuery([string]$Mode) {
     [void]$power.AddParameter('DataDirectory', $quotaHome)
     $work[$service] = @{ Power = $power; Result = $power.BeginInvoke() }
     $ui.Refresh.IsEnabled = $false
+    if ($service -eq 'Colab') {
+        foreach ($product in 'Gemini','Notebook','Flow') { $ui[$product+'Sync'].IsEnabled = $false }
+    }
     $ui.Projects.IsEnabled = !$work.ContainsKey('Gee')
     $ui.Authorize.IsEnabled = !$work.ContainsKey('Colab')
     if ($Mode -in 'ConnectGee','ConnectColab') { $state.Connecting = $Mode }
@@ -397,6 +414,7 @@ $poll.Add_Tick({
     $ui.SyncCredits.IsEnabled = $state.Account -and !$work.ContainsKey('Colab')
     if (!$work.Count) {
         $state.Connecting = $null
+        Show-CreativeUsage
         $poll.Stop()
         $ui.Refresh.IsEnabled = $true
         $state.Stamp = [TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow,$beijing).ToString('MM-dd HH:mm:ss')
@@ -455,6 +473,20 @@ $ui.Auto.Add_Click({ Set-RefreshSchedule -Toggle })
 $ui.SaveTimer.Add_Click({ Set-RefreshSchedule })
 $ui.Minutes.Add_KeyDown({ if ($_.Key -eq 'Return') { $_.Handled = $true; Set-RefreshSchedule } })
 $ui.SyncCredits.Add_Click({ Sync-DeveloperCredits })
+$ui.Details.Add_Click({
+    $raw = $ui.RawPanel.Visibility -eq 'Collapsed'
+    $ui.RawPanel.Visibility = if ($raw) { 'Visible' } else { 'Collapsed' }
+    $ui.Trends.Visibility = if ($raw) { 'Collapsed' } else { 'Visible' }
+    $ui.Details.Content = if ($raw) { $txt.Trends } else { $txt.RawReadings }
+    $ui.Pages.ScrollToHome()
+})
+$ui.PrevMonth.Add_Click({ Show-ActivityMonth ($state.Month.AddDays(-1)) })
+$ui.NextMonth.Add_Click({ Show-ActivityMonth ($state.Month.AddMonths(1)) })
+$ui.CreativeTab.Add_Checked({ Set-QuotaPage 'CreativePanel' })
+foreach ($service in 'Gemini','Notebook','Flow') {
+    $ui[$service+'Sync'].Tag = $service
+    $ui[$service+'Sync'].Add_Click({ Sync-CreativeUsage $this.Tag })
+}
 $ui.AccountTab.Add_Checked({ Set-QuotaPage 'Accounts' })
 $ui.GoToCredits.Add_Click({ $ui.BenefitsTab.IsChecked = $true })
 $ui.GeeSignIn.Add_Click({
@@ -472,7 +504,7 @@ $ui.ColabRecords.Add_Checked({ Set-QuotaPage 'HistoryPanel' })
 $ui.GeeRecords.Add_Checked({ Set-QuotaPage 'HistoryPanel' })
 $ui.BenefitsTab.Add_Checked({ Set-QuotaPage 'Benefits' })
 function Set-QuotaPage($Name) {
-    foreach ($page in 'Overview','HistoryPanel','Benefits','Accounts') {
+    foreach ($page in 'Overview','HistoryPanel','CreativePanel','Benefits','Accounts') {
         $ui[$page].Visibility = if ($page -eq $Name) { 'Visible' } else { 'Collapsed' }
     }
     $ui.Pages.ScrollToHome()
@@ -480,8 +512,16 @@ function Set-QuotaPage($Name) {
         try { Show-QuotaHistory } catch {
             $ui.Readings.ItemsSource = $null
             $ui.HistorySummary.Text = $txt.HistoryError
+            $ui.ActivityEmpty.Text = $txt.HistoryError
+            $ui.ActivityEmpty.Visibility = 'Visible'
+            $ui.CurveDots.Children.Clear()
+            $ui.CurveLine.Data = $ui.CurveArea.Data = $null
+            $ui.Cells.Children.Clear()
+            $ui.TotalActivity.Text = $ui.DayUsage.Text = '—'
+            $ui.PrevMonth.IsEnabled = $ui.NextMonth.IsEnabled = $false
         }
     }
+    if ($Name -eq 'CreativePanel') { Show-CreativeUsage }
     if ($Name -eq 'Benefits') { Show-PortfolioDates; Show-Benefits }
     if ($Name -eq 'Accounts') { $state.CloudCli = Find-CloudCli; Show-Connections }
 }
@@ -495,6 +535,11 @@ $links = @{
     Skills='https://skills.google/'
     Studio='https://aistudio.google.com/'
     Gemini='https://gemini.google.com/'
+    GeminiOpen='https://gemini.google.com/app'
+    GeminiUsage='https://gemini.google.com/usage'
+    NotebookOpen='https://notebook.google.com/'
+    FlowPage='https://flow.google.com/'
+    FlowActivity='https://one.google.com/ai/activity?utm_source=flow&utm_medium=web&utm_campaign=flow_ai_credits_page'
 }
 foreach ($name in $links.Keys) {
     $ui[$name].Tag = $links[$name]
@@ -544,6 +589,9 @@ $signalTimer = [Windows.Threading.DispatcherTimer]::new()
 $signalTimer.Interval = [timespan]::FromMilliseconds(850)
 $signalTimer.Add_Tick({
     if ($wake.WaitOne(0)) { Restore-QuotaWindow }
+    if ($state.NextMediaCheck -and [TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow,$beijing) -ge $state.NextMediaCheck) {
+        Show-CreativeUsage
+    }
 })
 
 function New-QuotaTray {

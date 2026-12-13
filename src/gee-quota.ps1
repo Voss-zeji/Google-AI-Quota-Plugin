@@ -10,6 +10,7 @@ param(
     [string]$Project,
     [switch]$GeeHistory,
     [switch]$Credits,
+    [switch]$CreativeUsage,
     [switch]$ConnectGee,
     [string]$ImportCsv,
     [switch]$Once,
@@ -52,6 +53,8 @@ if (!$Project) { $Project = $env:GOOGLE_CLOUD_PROJECT }
 if ($Project -and $Project -notmatch '^[a-z][a-z0-9-]{4,28}[a-z0-9]$') { throw '云项目 ID 格式不正确。' }
 . (Join-Path $PSScriptRoot 'quota-history.ps1')
 . (Join-Path $PSScriptRoot 'developer-credits.ps1')
+. (Join-Path $PSScriptRoot 'creative-usage.ps1')
+if ($CreativeUsage) { Read-CreativeUsage; return }
 if ($Credits) { Read-DeveloperCredits; return }
 if ($ImportCsv) { Import-ColabHistory $ImportCsv; return }
 if ($History) { Read-ColabHistory; return }

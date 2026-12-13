@@ -88,8 +88,8 @@ try {
     Set-RefreshSchedule -Toggle
     if ((Get-QuotaSetting 'auto_refresh' '0') -ne '1') { throw 'Resume' }
     $ui.AccountTab.IsChecked = $true
-    if ($ui.Accounts.Visibility -ne 'Visible' -or $ui.Version.Text -ne 'v1.0.1') { throw 'Account navigation' }
-    'PASS  1.0.1 account page, refresh interval, invalid input, pause and resume'
+    if ($ui.Accounts.Visibility -ne 'Visible' -or $ui.Version.Text -ne 'v1.0.2') { throw 'Account navigation' }
+    'PASS  account page, refresh interval, invalid input, pause and resume'
 
     # Synthetic text only. Do not read the system clipboard or start any login flow.
     $sampleText = @'
@@ -141,6 +141,75 @@ Applied to account
     Show-DeveloperCredits
     if ($ui.Credits.Items.Count -or $ui.SyncCredits.IsEnabled) { throw 'Unlinked credits' }
     'PASS  bilingual credit parsing, validation, status updates, zero vs unknown, persistence and account isolation'
+    # The first observed value is a baseline, not the cost of that day.
+    $series = Get-UsageActivity @() $true
+    if ($series.First -or $null -ne $series.Amount) { throw 'Empty activity' }
+    $samples = @(
+        [pscustomobject]@{ ObservedCST='2024-02-03 18:00:00 +08:00'; UsedHours=60; ResetUTC='B'; SampleUTC='7' }
+        [pscustomobject]@{ ObservedCST='2024-02-01 20:00:00 +08:00'; UsedHours=5; ResetUTC='B'; SampleUTC='6' }
+        [pscustomobject]@{ ObservedCST='2024-02-01 18:00:00 +08:00'; UsedHours=2; ResetUTC='B'; SampleUTC='5' }
+        [pscustomobject]@{ ObservedCST='2024-02-01 12:00:00 +08:00'; UsedHours=$null; ResetUTC='A'; SampleUTC=$null }
+        [pscustomobject]@{ ObservedCST='2024-02-01 01:00:00 +08:00'; UsedHours=29; ResetUTC='A'; SampleUTC='3' }
+        [pscustomobject]@{ ObservedCST='2024-01-31 23:30:00 +08:00'; UsedHours=25; ResetUTC='A'; SampleUTC='2' }
+        [pscustomobject]@{ ObservedCST='2024-01-31 23:00:00 +08:00'; UsedHours=25; ResetUTC='A'; SampleUTC='2' }
+        [pscustomobject]@{ ObservedCST='2024-01-31 21:00:00 +08:00'; UsedHours=22; ResetUTC='A'; SampleUTC='1' }
+    )
+    $series = Get-UsageActivity $samples $true
+    if ($series.Amount -ne 10 -or $series.Intervals -ne 3 -or $series.Points.Count -ne 6 -or
+        $series.Days[[datetime]'2024-02-01'].Amount -ne 7 -or $series.Days.Count -ne 3 -or
+        $series.Days[[datetime]'2024-02-03'].Intervals -or $series.First.Hour -ne 21) { throw 'GEE delta/reset/gap rules' }
+    Show-Activity $samples $true
+    if (!$ui.PrevMonth.IsEnabled -or $ui.Month.Text -ne '2024-02' -or !$ui.CurveLine.Data) { throw 'Chart rendering' }
+    $ui.PrevMonth.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($ui.Month.Text -ne '2024-01' -or $ui.PrevMonth.IsEnabled -or !$ui.NextMonth.IsEnabled -or
+        $ui.DayUsage.Text -notmatch '^3.00') { throw 'Calendar bounds' }
+    $cu = @(foreach ($i in 4..0) {
+        [pscustomobject]@{ObservedCST=('2024-03-01 0{0}:00:00 +08:00' -f $i); RemainingCU=@(9,9,8,12,10)[$i]}
+    })
+    if ((Get-UsageActivity $cu $false).Amount -ne 3 -or (Get-UsageActivity $cu[3..4] $false).Amount -ne 0 -or
+        $null -ne (Get-UsageActivity @($cu[0]) $false).Amount) { throw 'Colab credits, zero and single sample' }
+    $ui.ColabRecords.IsChecked = $true
+    $ui.Details.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($ui.RawPanel.Visibility -ne 'Visible' -or $ui.Trends.Visibility -ne 'Collapsed') { throw 'Details toggle' }
+    'PASS  usage timeline, day selection, cross-month navigation, reset, recharge and missing days'
+
+    $at = [datetimeoffset]'2040-12-30T22:00:00+08:00'
+    $geminiText = '用量限额 当前用量 已使用 75% 重置时间：02:00 每周限额 重置时间：1月2日15:00 已使用 94%'
+    $gemini = ConvertFrom-CreativeUsage Gemini $geminiText $at
+    $note = ConvertFrom-CreativeUsage Notebook 'Current Gemini Notebook AI usage 0% used Resets at 11:00 PM Weekly limit 30% used Resets Jan 2 at 4:00 PM' $at
+    $flow = ConvertFrom-CreativeUsage Flow 'Google Flow 活动记录 已包含 1,000 个 Google Flow 点数，每天还会额外获得 50 个 Google Flow 点数。Google Flow 抵用金 202 今天还剩 2 个 Flow 点数。AI 点数 0' $at
+    $empty = ConvertFrom-CreativeUsage Flow 'Google Flow activity Google Flow credits 0 AI credits 25' $at
+    if ($gemini.Current -ne 25 -or $gemini.Week -ne 6 -or $gemini.CurrentReset -ne '2040-12-31 02:00' -or
+        $gemini.WeekReset -ne '2041-01-02 15:00' -or $note.Current -ne 100 -or $note.Week -ne 70 -or
+        $note.WeekReset -ne '2041-01-02 16:00' -or $flow.Flow -ne 202 -or $flow.Daily -ne 2 -or
+        $null -eq $flow.Extra -or $flow.Extra -ne 0 -or $flow.MonthlyCap -ne 1000 -or $flow.DailyCap -ne 50 -or
+        $null -ne $empty.Daily -or $empty.Flow -ne 0 -or $empty.Extra -ne 25) { throw 'Usage parser' }
+    if ((Get-CreativeStatus $gemini 10 $at.DateTime) -ne 'Low' -or
+        (Get-CreativeStatus $gemini 10 $at.DateTime.AddHours(4)) -ne 'Stale' -or
+        (Get-CreativeStatus $flow 10 $at.DateTime.AddDays(1)) -ne 'Stale' -or
+        (Get-CreativeStatus $empty 10 $at.DateTime) -ne 'Low') { throw 'Media threshold or reset' }
+    foreach ($bad in @('unrelated text', '当前 Gemini Notebook AI 用量 已使用 2% 每周限额 已使用 3%', '用量限额 当前用量 已使用 101% 每周限额 已使用 2%')) {
+        $rejected = $false
+        try { [void](ConvertFrom-CreativeUsage Gemini $bad $at) } catch { $rejected=$true }
+        if (!$rejected) { throw 'Unrecognized media text accepted' }
+    }
+    $rejected = $false
+    try { Save-CreativeUsage 'other-user' $note } catch { $rejected=$true }
+    if (!$rejected) { throw 'Wrong account media update' }
+    foreach ($sample in @($flow,$note,$gemini,$note)) { Save-CreativeUsage 'fixture' $sample }
+    $mediaRows=@(Read-CreativeUsage)
+    if ($mediaRows.Count -ne 3) { throw 'Incorrect saved media records' }
+    $state.ExampleUsage=@{}
+    foreach ($row in $mediaRows) { $state.ExampleUsage[$row.Service]=$row }
+    $state.Account=$true
+    $ui.CreativeTab.IsChecked=$true
+    if ($ui.GeminiCurrentPct.Text -ne '25%' -or $ui.NotebookWeekPct.Text -ne '70%' -or $ui.FlowPoints.Text -ne '202' -or
+        $ui.ExtraAI.Text -ne '0' -or $ui.GeminiCurrentBar.RenderTransform.ScaleX -ne 0.25) { throw 'Usage panel' }
+    $state.Account=$false
+    Show-CreativeUsage
+    if ($ui.FlowPoints.Text -ne '—' -or $ui.NotebookSync.IsEnabled) { throw 'Hidden account data' }
+    'PASS  media usage, zero vs unknown, account isolation, bilingual parsing, expiry and thresholds'
+
     $db = Open-QuotaDatabase
     try {
         if ($db.Run('PRAGMA integrity_check')[0].integrity_check -ne 'ok') { throw 'SQLite integrity' }

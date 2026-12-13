@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases/tag/v1.0.1">v1.0.1</a> &nbsp; · &nbsp; <strong>简体中文</strong> · <a href="README.en.md">English</a>
+  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases">发布版本</a> &nbsp; · &nbsp; <strong>简体中文</strong> · <a href="README.en.md">English</a>
   &nbsp; · &nbsp; <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/archive/refs/heads/main.zip">下载 ZIP</a>
   &nbsp; · &nbsp; <a href="#快速开始">快速开始</a>
   &nbsp; · &nbsp; <a href="#数据与隐私">数据与隐私</a>
@@ -30,7 +30,7 @@
 
 ### 用量记录
 
-按项目或账号查看最近 100 条读数，完整历史保存在本机 SQLite 数据库。
+从首条本机记录查看累计消耗曲线和每日热力图，可随时切回最近 100 条原始读数。
 
 ### 账号权益
 
@@ -68,7 +68,35 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1
 | 登录或核对账号 | 打开「账号登录」，分别查看 Earth Engine、Colab 和浏览器的登录入口 |
 | 再次打开或彻底退出 | 左键点击托盘图标恢复窗口，右键选择「退出」结束进程 |
 | 切换云项目 | 点击 Earth Engine 卡片上的项目 ID，选择已配置的项目 |
-| 找到数据库 | 在「用量记录」页点击「查看本机 SQLite 数据库位置」 |
+| 找到数据库 | 在「用量记录 → 原始读数」点击「查看本机 SQLite 数据库位置」 |
+
+## 用量趋势与每日热力图
+
+在 **用量记录** 切换 Earth Engine 和 Colab。曲线从当前项目或账号的第一条本机记录开始，首个数值只作起点。点击日历中的日期查看消耗和有效差值段数，按左右箭头翻月。「原始读数」仍显示最近 100 条快照。
+
+| 服务 | 计算方式 |
+| --- | --- |
+| Earth Engine | 累计同一配额周期的已用 EECU 小时增量。跳过相同上报点，月度重置和计数下调后重新起算。 |
+| Colab | 累计相邻余额的降幅。充值或到账增加的余额不算消耗，点数过期也可能造成下降。 |
+
+以北京时间的查询日期归档，跨日差值记在后一次查询日。间隔超过 24 小时的读数之间不推算。颜色越深代表该服务的观测消耗越多，最浅色表示零消耗，白格表示没有可比较的读数。灰色日期在记录范围之外。
+
+## 创作与研究
+
+<table><tr>
+<td width="50%"><img src="results/activity.png" alt="模拟数据的用量曲线和可点选日历"></td>
+<td width="50%"><img src="results/creative.png" alt="模拟数据的 Flow、Gemini 和 NotebookLM 剩余额度"></td>
+</tr></table>
+
+在插件内打开对应页面，核对浏览器账号，复制完整用量面板后点卡片上的 **同步**。复核预览后保存。无需输入密码或将聊天、笔记内容交给插件。链接在默认浏览器打开，生成、上传和购买均由你在官网执行。
+
+| 卡片 | 在哪里查询 | 可用数据 |
+| --- | --- | --- |
+| [Google Flow](https://flow.google.com/) | 选择「查看用量」，在 [Flow 活动记录](https://one.google.com/ai/activity?utm_source=flow&utm_medium=web&utm_campaign=flow_ai_credits_page) 全选并复制 | Flow 余额包含当日剩余点数，通用 AI 点数单独显示。单个视频的点数开销随生成设置变化。[官方说明](https://support.google.com/flow/answer/16526234) |
+| [Gemini](https://gemini.google.com/app) | 复制[用量限额](https://gemini.google.com/usage)中的当前用量和每周限额 | 余量按已用百分比换算。图片、视频、音乐等功能使用产品的算力额度，不能直接换算为次数。[官方说明](https://support.google.com/gemini/answer/16275805) |
+| [NotebookLM / Gemini Notebook](https://notebook.google.com/) | 右上角「设置 → 用量」，复制弹窗中的当前用量和每周限额 | 单独显示该产品的剩余百分比和重置时间。[官方说明](https://support.google.com/gemininotebook/answer/17670842) |
+
+仅点「同步」时读取剪贴板，网页原文不入库。数据按绑定账号隔离。卡片显示上次同步时间，重置时间按浏览器使用北京时间解析。余额触及本机提醒阈值时会标记，时段重置或点数跨日后提示重新同步。网页用量不会随 GEE 和 Colab 的定时查询自动更新。
 
 ## 登录与连接
 
@@ -141,7 +169,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 
 | 文件 | 内容 |
 | --- | --- |
-| `data/usage.sqlite3` | `gee_readings` 按项目保存读数，`colab_readings` 按账号散列区分，`developer_credits` 保存每月赠金状态与余额，`app_settings` 记录语言、刷新间隔及开关 |
+| `data/usage.sqlite3` | `gee_readings` 按项目保存读数，`colab_readings` 按账号散列区分，`creative_usage` 保存创作与研究页的用量快照，`developer_credits` 保存每月赠金状态与余额，`app_settings` 记录语言、刷新间隔及开关 |
 | `data/benefits.json` | 本机账号标识、套餐、项目与提醒设置 |
 | `data/colab-usage.csv` | 可选的旧版记录，导入后无需重复操作 |
 
@@ -155,6 +183,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 ```powershell
 & .\src\gee-quota.ps1 -Once
 & .\src\gee-quota.ps1 -Credits
+& .\src\gee-quota.ps1 -CreativeUsage
 & .\src\gee-quota.ps1 -History
 & .\src\gee-quota.ps1 -GeeHistory -Project example-cloud-project
 & .\src\gee-quota.ps1 -ImportCsv .\data\colab-usage.csv
