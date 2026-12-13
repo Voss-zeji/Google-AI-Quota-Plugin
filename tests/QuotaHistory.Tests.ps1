@@ -98,7 +98,7 @@ try {
     Set-RefreshSchedule -Toggle
     if ((Get-QuotaSetting 'auto_refresh' '0') -ne '1') { throw 'Resume' }
     $ui.AccountTab.IsChecked = $true
-    if ($ui.Accounts.Visibility -ne 'Visible' -or $ui.Version.Text -ne 'v1.0.2') { throw 'Account navigation' }
+    if ($ui.Accounts.Visibility -ne 'Visible' -or $ui.Version.Text -ne 'v1.0.3') { throw 'Account navigation' }
     'PASS  account page, refresh interval, invalid input, pause and resume'
 
     # Synthetic text only. Do not read the system clipboard or start any login flow.

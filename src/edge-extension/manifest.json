@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini Membership · Edge Sync",
+  "description": "Sync usage panels for Gemini, Flow, Gemini Notebook and Google Developer Program with the local Windows app.",
+  "version": "1.0.3",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAi0qYKyxQw3+oSssXxttxZsfBN75BvL3GJsm4huTmswkW5lvc70ZwgSMNO8bgfuLZCiX+kFPo8Bj9eHPM0LVbb2xh4Z6woY91GTUmUYrz93p5hWyLFvgr+3KZJA9HA3x9r9/os2h/9kjL5xIm0Ye/zHOxD1WTTGKB9QlXM/f3P3WMPpzEuVV2ZOABrxaCuys+Gpa/eFZGRjLuORCMSnkuBva2tmIaWxvTmtWuzvyxXxPHLUkJE439aO2zeYYYSGvaZeilaXM/KXQrTg7i5VztMULtvrZLEjt2HWMVGfSVR6FRPa+G4neVGFZbF3gPWx7dF3Yhp+F//ER8m6BUEZOJPwIDAQAB",
+  "permissions": [
+    "scripting",
+    "nativeMessaging",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://gemini.google.com/*",
+    "https://one.google.com/*",
+    "https://notebook.google.com/*",
+    "https://me.developers.google.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "同步六项额度 · Sync all six quotas"
+  }
+}

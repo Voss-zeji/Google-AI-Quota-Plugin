@@ -1,8 +1,7 @@
-<h1 align="center">Google AI Quota Plugin</h1>
 <h1 align="center">Gemini Membership</h1>
 
 <p align="center">
-  Check Gemini, Flow and NotebookLM usage alongside Earth Engine and Colab activity from the Windows system tray.
+  Check six Google AI balances from the Windows tray with Edge, on demand or on a schedule.
 </p>
 
 <p align="center">
@@ -12,9 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases/tag/v1.0.2">v1.0.2</a> &nbsp; · &nbsp; <a href="README.md">简体中文</a> · <strong>English</strong>
-  &nbsp; · &nbsp; <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/archive/refs/tags/v1.0.2.zip">Download v1.0.2 ZIP</a>
+  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases/tag/v1.0.3">v1.0.3</a> &nbsp; · &nbsp; <a href="README.md">简体中文</a> · <strong>English</strong>
+  &nbsp; · &nbsp; <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/archive/refs/tags/v1.0.3.zip">Download v1.0.3 ZIP</a>
   &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
+  &nbsp; · &nbsp; <a href="#connect-edge">Connect Edge</a>
   &nbsp; · &nbsp; <a href="#data-and-privacy">Data and privacy</a>
 </p>
 
@@ -35,7 +35,7 @@ See a cumulative curve and a continuous heatmap across months. Pick a day or ope
 
 ### Benefits
 
-Check eligibility dates, plans and credit balances. After claiming a credit, copy the official benefits page to sync the new balance.
+Check eligibility dates, plans and credit balances. Update claimed credits from Edge or review a manual import.
 
 ### Switch languages
 
@@ -55,7 +55,7 @@ Download and extract the ZIP, then open PowerShell in the project root. Use Wind
 powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -SelfTest
 ```
 
-Configure either service below, then launch the dashboard.
+Configure Earth Engine and Colab independently. Launch the desktop app with the command below, then [connect Edge](#connect-edge) for all six checks.
 
 ```powershell
 powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1
@@ -69,13 +69,51 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -CreateShortcut
 
 | Action | How to do it |
 | --- | --- |
-| Update balances | Click **Refresh** or right-click the tray icon and select **Refresh now**. |
+| Update balances | Select **Sync all** in the app or from the tray menu. |
 | Keep tracking in the background | Click × to hide the window. Clear **Auto-refresh** to pause scheduled queries. |
 | Set the refresh interval | Enter 1–1440 minutes in the footer and press Enter or **Apply**. The default is 120 minutes. Both the interval and enabled state survive restarts. |
 | Sign in | Open **Accounts** to check Earth Engine, Colab and browser sign-in options. |
 | Reopen or quit | Click the tray icon to reopen. Right-click and choose **Quit** to stop the app. |
 | Change the Cloud project | Click the project ID on the Earth Engine card. |
 | Find the database | Open **History → Readings** and select **Open SQLite database folder**. |
+
+## Connect Edge
+
+<table><tr>
+<td width="42%"><img src="results/accounts.en.png" alt="Example of the four Edge panel results on the Accounts tab"></td>
+<td valign="middle">
+
+### Six checks in one click
+
+**Earth Engine** and **Colab** use their existing local Google authorizations. **Gemini, Flow, NotebookLM and Developer Program credits** use the Google account already signed in to Edge. Keep the desktop app and the Edge profile with the extension running.
+
+Choose **Sync all** in the app or tray, or click the extension icon. The footer counts successful checks. **Accounts → Edge sync** lists the four web results. All previews use fictional data.
+
+### Schedule
+
+The app checks once at launch and then follows the interval in the footer, initially 120 minutes. Click × to keep it running in the tray. You can still use Sync all while automatic updates are paused.
+
+</td></tr></table>
+
+1. Verify Colab under **Accounts**. Use the same Google account on all four sites in Edge. For first-time setup, see [Earth Engine](#earth-engine) and [Colab](#colab) below.
+2. Quit the previous version from the tray and run this command in the project root. The installer uses the Windows .NET Framework compiler to register a [native messaging host](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/native-messaging) for the current user. No administrator rights are needed.
+
+```powershell
+powershell.exe -NoProfile -File .\src\install-edge.ps1
+```
+
+3. In the signed-in Edge profile, open `edge://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the entire **`src\edge-extension` folder**. Review the permissions. Keep the folder in place and use a single profile. [Microsoft’s guide](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading)
+4. Open the desktop app. The extension retries a lost local connection every minute. Click its icon to reconnect immediately. Once you see **Edge connected**, select **Sync all** and check for **6/6** in the footer.
+
+Each run opens four temporary background tabs. The extension works only in the tabs it created. Switching to one of these tabs interrupts its check and leaves the tab open. In NotebookLM it opens only **Settings → Usage**. It never claims credits, changes billing settings, generates content or starts a compute session.
+
+| What you see | How to proceed |
+| --- | --- |
+| Edge offline or a ! badge | Check the app, extension and install folder. Click the extension icon to reconnect. Earth Engine and Colab still work independently. |
+| Account mismatch or Check sign-in | Open the sites listed below in the same Edge profile and check the active Google account against Colab. |
+| Page unavailable, incomplete data or timeout | Check connectivity and site permissions. If a layout has changed, the app keeps the previous reading. Manual sync is available below. |
+
+To upgrade, quit from the tray, keep `data/`, rerun the installer and select **Reload** in Edge. Before moving the project, unregister the original host with `powershell.exe -NoProfile -File .\src\install-edge.ps1 -Uninstall` and remove the extension in Edge. This leaves your database intact.
 
 ## Usage trends and calendar
 
@@ -97,7 +135,7 @@ Dates follow Beijing time (UTC+8). Intervals crossing midnight count toward the 
 
 ## Media and research
 
-Open a service from **Media & AI**, verify the account in your browser and copy the complete usage panel. Select **Sync** on that service's card and review the preview. The app opens the official site in your default browser. You control generation, uploads and purchases there.
+With Edge connected, choose **Sync all** to update all three cards in **Media & AI**. To review a manual reading, copy the complete usage panel from the site, select **Manual** on the relevant card and confirm the preview. Website links open in your default browser.
 
 | Card | Where to check | What the numbers mean |
 | --- | --- | --- |
@@ -105,7 +143,7 @@ Open a service from **Media & AI**, verify the account in your browser and copy 
 | [Gemini](https://gemini.google.com/app) | Copy the current and weekly sections from [Usage limits](https://gemini.google.com/usage). | Remaining percentages are derived from reported usage. Image, video and music requests use varying amounts of compute. [Learn more](https://support.google.com/gemini/answer/16275805) |
 | [NotebookLM / Gemini Notebook](https://notebook.google.com/) | In the top right, open **Settings → Usage** and copy the session and weekly readings. | This service has its own remaining percentages and reset times. [Learn more](https://support.google.com/gemininotebook/answer/17670842) |
 
-The app reads the clipboard only on request and stores parsed values under the linked account. All reset times assume your browser displays UTC+8. Cards flag low balances and prompt you to sync after a Gemini or Notebook reset. The Flow reminder at midnight in Beijing marks a local snapshot as stale. Check the official page for the actual credit reset. Scheduled checks cover only Earth Engine and Colab.
+The app reads the clipboard only on request and stores parsed values under the linked account. All reset times assume your browser displays UTC+8. Cards flag low balances and prompt you to sync after a Gemini or Notebook reset. The Flow reminder at midnight in Beijing marks a local snapshot as stale. Check the official page for the actual credit reset.
 
 ## Sign in and connect
 
@@ -113,7 +151,7 @@ Open **Accounts** to review connection status and masked addresses. The services
 
 - **Earth Engine** uses Google Cloud CLI user ADC. Confirming **Sign in again** replaces the local ADC used by other applications too. If gcloud is missing, use the installation link.
 - **Colab** opens the official CLI when you select **Sign in / verify**. It verifies an existing session or prompts you to sign in.
-- **Developer Program** opens the benefits page in your browser. Check that it uses the same Google account as your linked Colab account.
+- **Benefits sign-in** under **Edge sync** opens the benefits page in your browser. Check that it uses the same Google account as your linked Colab account.
 
 ### Earth Engine
 
@@ -149,12 +187,10 @@ Enter the authorization code returned by Google only in the official CLI window.
 ## Sync claimed credits
 
 1. Open **Benefits → View / claim**. Check the Google account and wait for the monthly credit cards to load. To claim a credit, choose a billing account and confirm on Google.
-2. On the [Developer Program benefits page](https://me.developers.google.com/benefits), press <kbd>Ctrl</kbd> + <kbd>A</kbd> and then <kbd>Ctrl</kbd> + <kbd>C</kbd>.
-3. Click **Sync credits** in the app. Review the account, months, amounts and expiry dates before confirming. Missing balances remain unknown. You can verify them in [Cloud Billing](https://console.cloud.google.com/billing/credits).
+2. Choose **Sync all** or wait for the next scheduled update. Check the month, balance, expiration date and timestamp. Use [Cloud Billing](https://console.cloud.google.com/billing/credits) for verification.
+3. To sync manually, open the [Developer Program benefits page](https://me.developers.google.com/benefits), press <kbd>Ctrl</kbd> + <kbd>A</kbd> followed by <kbd>Ctrl</kbd> + <kbd>C</kbd>, then select **Manual sync** under **Benefits**. Review the preview before saving.
 
-The app reads the clipboard only on request. It supports Chinese and English monthly USD credit cards. It never saves the page text or billing account names. Each linked account has one record per month. Syncing again updates that month. Unclaimed and expired credits do not count toward the available total. Unrecognized input leaves prior records intact.
-
-**Credit balances reflect the last sync.** Repeat these steps after a claim or usage. Scheduled refresh checks only GEE and Colab. The app does not monitor your browser.
+Balances reflect the last successful check. The app supports monthly USD cards in Chinese and English. Each account has one record per month. Unclaimed or expired credits are excluded from the available total. If an applied card has no visible balance, automatic sync preserves the previous reading.
 
 ## Alerts and benefits
 
@@ -175,9 +211,12 @@ Plan details and eligibility dates come from your local settings. Synced credits
 
 ## Data and privacy
 
+The extension has site access only to `gemini.google.com`, `one.google.com`, `notebook.google.com` and `me.developers.google.com`. It checks the visible account in the page using a per-request hash and returns only quota fields, status and dates. Native messaging relays these results to a Windows named pipe restricted to the current user. The extension requests no cookie, clipboard, browsing history or debugger privileges, and sends no data to third-party services. The desktop app reads the clipboard only when you choose manual import.
+
 | File | Contents |
 | --- | --- |
 | `data/usage.sqlite3` | `gee_readings` groups readings by project, `colab_readings` by account hash, `creative_usage` holds media and research snapshots, `developer_credits` stores monthly credit balances, and `app_settings` stores the interface language and refresh preferences. |
+| `data/edge/` | Locally built relay and native messaging manifest with this installation’s path |
 | `data/benefits.json` | Local account identifier, plan details, projects and warning thresholds |
 | `data/colab-usage.csv` | Optional legacy history file. Previously imported rows need no further action. |
 | `data/gemini-membership.ico` | Local multi-size Windows icon cache. Run `-CreateShortcut` to regenerate it. |
@@ -187,7 +226,7 @@ Paths are relative to the project root. Use `-DataDirectory` for an isolated dat
 <details>
 <summary><strong>Command-line queries and CSV import</strong></summary>
 
-Each refresh saves a snapshot. Use the latest reading for cumulative usage. Adding snapshots together would double-count usage.
+`-Once` queries Earth Engine and Colab only. `-Credits` and `-CreativeUsage` read saved snapshots. The desktop app coordinates all six checks. Use the latest reading for cumulative usage. Adding snapshots together would double-count usage.
 
 ```powershell
 & .\src\gee-quota.ps1 -Once
@@ -214,9 +253,11 @@ Exit the application from the tray first. Move `usage.sqlite3` and `benefits.jso
 
 ```powershell
 powershell.exe -NoProfile -STA -File .\tests\QuotaHistory.Tests.ps1
+powershell.exe -NoProfile -STA -File .\tests\EdgeBridge.Tests.ps1
+node --test .\tests\edge-extension.test.js
 ```
 
-Tests use a temporary directory to verify credit parsing in both languages, sign-in status, interval settings, language preferences, tray controls, SQLite imports and rollback, project and account isolation, date boundaries and missing values. They make no Google requests.
+The extension tests use Node.js 22 without npm packages. The tests cover Edge messaging, account matching, scheduled updates, panel parsing, credit parsing in both languages, sign-in status, interval settings, language preferences, tray controls, SQLite imports and rollback, project and account isolation, date boundaries and missing values. They make no Google requests.
 
 </details>
 

@@ -22,6 +22,7 @@ foreach ($match in [regex]::Matches($layout, 'x:Name="(\w+)"')) {
 $state = @{ Plan=Read-QuotaProfile; Account=$false; Exit=$false; Project=$Project; Tray=$null }
 $state.CloudCli = Find-CloudCli
 . (Join-Path $PSScriptRoot 'usage-activity.ps1')
+. (Join-Path $PSScriptRoot 'edge-sync.ps1')
 foreach ($service in 'Gemini','Notebook') {
     $meters = $ui[$service+'Meters']
     [void]$meters.ApplyTemplate()
@@ -87,7 +88,7 @@ function Show-PortfolioDates {
 }
 
 function Show-Connections {
-    $ui.Version.Text = 'v1.0.2'
+    $ui.Version.Text = 'v1.0.3'
     $ui.GeeIdentity.Text = if ($state.GeeData) {
         @($txt.Connected, $state.GeeData.AccountHint, $state.Project).Where({ $_ }) -join '  ·  '
     } elseif ($work.ContainsKey('Gee')) { $txt.Checking } else { $txt.NotVerified }
@@ -99,7 +100,7 @@ function Show-Connections {
         elseif ($state.GeeData) { $txt.Reauth } else { $txt.SignInButton }
     $ui.GeeLoginHint.Text = if ($state.CloudCli) { $txt.GeeLoginHelp } else { $txt.MissingSdk }
     $ui.GeeSignIn.IsEnabled = !$work.ContainsKey('Gee')
-    $ui.ColabSignIn.IsEnabled = !$work.ContainsKey('Colab')
+    Show-EdgeStatus
     Set-QuotaNote $ui.GeeLoginError (Convert-QuotaMessage $state.GeeWarning)
     Set-QuotaNote $ui.ColabLoginError (Convert-QuotaMessage $state.ColabWarning)
 }
@@ -303,10 +304,19 @@ function Show-QuotaHistory {
 }
 
 function Show-QuotaStatus {
-    $ui.Status.Text = if ($work.Count -or !$state.Stamp) {
+    Show-EdgeStatus
+    $ui.Status.Text = if ($edge.Id) {
+        $txt.EdgeBusy -f $edge.Results.Count
+    } elseif ($work.Count -or !$state.Stamp) {
         if ($state.Connecting -eq 'ConnectGee') { $txt.GeeLoginWait }
         elseif ($state.Connecting -eq 'ConnectColab') { $txt.SignIn } else { $txt.Loading }
-    } else { $txt.Stamp -f $state.Stamp }
+    } else {
+        $count = [int][bool]$state.GeeData + [int]($state.Reading -and !$state.ColabWarning) +
+            @($edge.Results.Values | Where-Object { $_ -eq 'ok' }).Count
+        $hint = if (!$edge.Linked) { $txt.EdgeOffline }
+            elseif ($count -lt 6) { $txt.EdgePartial } else { $txt.EdgeOnline }
+        $txt.Stamp -f $state.Stamp,$count,$hint
+    }
     if ($state.PreferenceError) { $ui.Status.Text = $txt[$state.PreferenceError] }
     if ($state.Tray) {
         $label = if ($state.ColabWarning) { $txt.CachedLabel } else { 'Colab' }
@@ -381,6 +391,9 @@ function Start-QuotaQuery([string]$Mode) {
 }
 
 function Start-QuotaRefresh {
+    if ($work.Count -or $edge.Id) { return }
+    $edge.Results = @{}
+    $edge.Pending = $true
     $state.Plan = Read-QuotaProfile
     Start-QuotaQuery 'GeeOnly'
     Start-QuotaQuery 'ColabOnly'
@@ -416,10 +429,14 @@ $poll.Add_Tick({
     Show-Connections
     $ui.SyncCredits.IsEnabled = $state.Account -and !$work.ContainsKey('Colab')
     if (!$work.Count) {
+        if ($state.Connecting -eq 'ConnectColab') {
+            $edge.Pending = $true
+            $edge.Results = @{}
+        }
         $state.Connecting = $null
         Show-CreativeUsage
         $poll.Stop()
-        $ui.Refresh.IsEnabled = $true
+        Start-EdgeSync
         $state.Stamp = [TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow,$beijing).ToString('MM-dd HH:mm:ss')
         Show-QuotaStatus
     }
@@ -476,6 +493,8 @@ $ui.Auto.Add_Click({ Set-RefreshSchedule -Toggle })
 $ui.SaveTimer.Add_Click({ Set-RefreshSchedule })
 $ui.Minutes.Add_KeyDown({ if ($_.Key -eq 'Return') { $_.Handled = $true; Set-RefreshSchedule } })
 $ui.SyncCredits.Add_Click({ Sync-DeveloperCredits })
+$extensionPath = Join-Path $PSScriptRoot 'edge-extension'
+$ui.EdgeFolder.Add_Click({ Start-Process -FilePath $extensionPath })
 $ui.Details.Add_Click({
     $raw = $ui.RawPanel.Visibility -eq 'Collapsed'
     $ui.RawPanel.Visibility = if ($raw) { 'Visible' } else { 'Collapsed' }
@@ -591,6 +610,7 @@ $signalTimer = [Windows.Threading.DispatcherTimer]::new()
 $signalTimer.Interval = [timespan]::FromMilliseconds(850)
 $signalTimer.Add_Tick({
     if ($wake.WaitOne(0)) { Restore-QuotaWindow }
+    Update-EdgePipe
     if ($state.NextMediaCheck -and [TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow,$beijing) -ge $state.NextMediaCheck) {
         Show-CreativeUsage
     }
@@ -663,12 +683,14 @@ public static extern int SetCurrentProcessExplicitAppUserModelID(string appID);
     $state.Tray = New-QuotaTray
     $state.Tray.Visible = $true
     $window.Show()
+    Update-EdgePipe
     Start-QuotaRefresh
     if ($ui.Auto.IsChecked) { $autoRefresh.Start() }
     $signalTimer.Start()
     [Windows.Threading.Dispatcher]::PushFrame($frame)
 } finally {
     $signalTimer.Stop()
+    Close-EdgePipe
     $autoRefresh.Stop()
     $poll.Stop()
     if ($state.Tray) {

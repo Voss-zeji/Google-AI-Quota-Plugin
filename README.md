@@ -1,8 +1,7 @@
-<h1 align="center">Google AI 查询插件</h1>
 <h1 align="center">Gemini 会员查询</h1>
 
 <p align="center">
-  从 Windows 托盘查看 Gemini、Flow 和 NotebookLM 会员用量，追踪 Earth Engine 与 Colab 算力消耗。
+  用 Windows 托盘和 Edge 一键同步六项 Google AI 额度，按需查询或定时更新。
 </p>
 
 <p align="center">
@@ -12,9 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases/tag/v1.0.2">v1.0.2</a> &nbsp; · &nbsp; <strong>简体中文</strong> · <a href="README.en.md">English</a>
-  &nbsp; · &nbsp; <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/archive/refs/tags/v1.0.2.zip">下载 v1.0.2 ZIP</a>
+  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases/tag/v1.0.3">v1.0.3</a> &nbsp; · &nbsp; <strong>简体中文</strong> · <a href="README.en.md">English</a>
+  &nbsp; · &nbsp; <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/archive/refs/tags/v1.0.3.zip">下载 v1.0.3 ZIP</a>
   &nbsp; · &nbsp; <a href="#快速开始">快速开始</a>
+  &nbsp; · &nbsp; <a href="#连接-edge">连接 Edge</a>
   &nbsp; · &nbsp; <a href="#数据与隐私">数据与隐私</a>
 </p>
 
@@ -35,7 +35,7 @@
 
 ### 账号权益
 
-查看资格到期日、套餐及每笔赠金的剩余金额。领取后可复制官网内容，同步到本机。
+查看资格到期日、套餐及每笔赠金的剩余金额。领取后从 Edge 更新余额，同时保留手动核对入口。
 
 ### 切换语言
 
@@ -55,7 +55,7 @@
 powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -SelfTest
 ```
 
-两个服务可单独配置。完成其中一项后，运行以下命令打开窗口。
+GEE 和 Colab 可分别配置。运行下面的命令打开桌面应用。要查询全部六项，请继续完成 [Edge 设置](#连接-edge)。
 
 ```powershell
 powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1
@@ -69,13 +69,51 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -CreateShortcut
 
 | 想做什么 | 如何操作 |
 | --- | --- |
-| 立即读取余额 | 点击「刷新」，或右键托盘图标选择「立即刷新」 |
+| 立即读取余额 | 点击「全部同步」，或在托盘菜单选择「全部同步」 |
 | 关闭后继续更新 | 点击 × 隐藏到系统托盘。取消勾选「自动刷新」可暂停后台查询 |
 | 调整刷新间隔 | 底部输入 1 至 1440 的整数分钟数，按回车或点「应用」。默认 120 分钟，重启保留间隔和开关 |
 | 登录或核对账号 | 打开「账号登录」，分别查看 Earth Engine、Colab 和浏览器的登录入口 |
 | 再次打开或彻底退出 | 左键点击托盘图标恢复窗口，右键选择「退出」结束进程 |
 | 切换云项目 | 点击 Earth Engine 卡片上的项目 ID，选择已配置的项目 |
 | 找到数据库 | 在「用量记录 → 原始读数」点击「查看本机 SQLite 数据库位置」 |
+
+## 连接 Edge
+
+<table><tr>
+<td width="42%"><img src="results/accounts.png" alt="使用虚构数据演示账号页的四项 Edge 网页同步状态"></td>
+<td valign="middle">
+
+### 一次查询六项
+
+**Earth Engine** 和 **Colab** 使用本机官方授权。**Gemini、Flow、NotebookLM 和开发者赠金** 使用 Edge 当前的 Google 登录。需要同时运行桌面应用和已加载扩展的 Edge 配置文件。
+
+点 **全部同步**、托盘同名菜单或扩展图标即可查询。窗口底部显示本轮成功数，**账号登录 → Edge 网页同步** 列出各项结果。预览图均使用示例数据。
+
+### 何时会刷新
+
+桌面启动时查询一次。之后按底部设定的间隔更新，默认每 120 分钟。点 × 后留在托盘继续运行。暂停自动刷新仍可主动查询。
+
+</td></tr></table>
+
+1. 在 **账号登录** 验证 Colab，确保 Edge 中四个网页默认打开同一 Google 账号。如果还没配置官方工具，请参考下方的 [Earth Engine](#earth-engine) 和 [Colab](#colab)。
+2. 从托盘退出旧版应用。在项目根目录运行下面的安装命令。脚本使用 Windows 自带的 .NET Framework 编译器，在当前用户下注册[本地消息主机](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/native-messaging)。不用管理员权限。
+
+```powershell
+powershell.exe -NoProfile -File .\src\install-edge.ps1
+```
+
+3. 在已登录的 Edge 配置文件打开 `edge://extensions`，启用「开发人员模式」，点击「加载解压缩的扩展」，选择 **`src\edge-extension` 整个目录**。检查权限后确认。只在一个配置文件中加载，保留该目录。[微软图解](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading)
+4. 打开桌面应用。扩展每分钟尝试恢复断开的本机连接，点扩展图标也可立即连接。看到 **Edge 已连接** 后点击 **全部同步**，检查页脚的 **6/6**。
+
+每轮会短暂打开四个后台标签页。扩展只处理本轮新建的页面，切到某个查询页会中止该页的读取并保留这个标签。NotebookLM 只会打开「设置 → 用量」。扩展不会领取赠金、修改结算设置、创建内容或启动计算任务。
+
+| 遇到的情况 | 处理方法 |
+| --- | --- |
+| Edge 未连接或图标显示 ! | 检查本机应用、扩展和安装目录，点扩展图标重连。GEE 和 Colab 仍可独立查询。 |
+| 账号不符、请核对登录 | 在已加载扩展的 Edge 中分别打开下方官网，确认当前账号与绑定的 Colab 账号一致。 |
+| 页面不可用、读数不完整、超时 | 检查网络和四个站点的访问权限。页面变动或无法识别时保留原读数，支持下方的手动同步。 |
+
+升级时从托盘退出应用，保留 `data/`，重新运行安装命令，在 Edge 扩展页点「重新加载」。移动目录前先运行 `powershell.exe -NoProfile -File .\src\install-edge.ps1 -Uninstall` 取消本机注册，再从 Edge 中移除扩展。卸载不会删除数据库。
 
 ## 用量趋势与每日热力图
 
@@ -97,7 +135,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -CreateShortcut
 
 ## 创作与研究
 
-在插件内打开对应页面，核对浏览器账号，复制完整用量面板后点卡片上的 **同步**。复核预览后保存。无需输入密码或将聊天、笔记内容交给插件。链接在默认浏览器打开，生成、上传和购买均由你在官网执行。
+连接 Edge 后，点 **全部同步** 即可更新三张卡片。需要手动核对时，在对应官网复制完整用量面板，点卡片上的 **手动**，检查预览并确认。官网链接通过默认浏览器打开。
 
 | 卡片 | 在哪里查询 | 可用数据 |
 | --- | --- | --- |
@@ -105,7 +143,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -CreateShortcut
 | [Gemini](https://gemini.google.com/app) | 复制[用量限额](https://gemini.google.com/usage)中的当前用量和每周限额 | 余量按已用百分比换算。图片、视频和音乐生成消耗的算力各不相同，剩余百分比无法直接换算成可生成的次数。[官方说明](https://support.google.com/gemini/answer/16275805) |
 | [NotebookLM / Gemini Notebook](https://notebook.google.com/) | 右上角「设置 → 用量」，复制弹窗中的当前用量和每周限额 | 单独显示该产品的剩余百分比和重置时间。[官方说明](https://support.google.com/gemininotebook/answer/17670842) |
 
-仅点「同步」时读取剪贴板，网页原文不入库。数据按绑定账号隔离。卡片显示上次同步时间，重置时间按浏览器使用北京时间解析。余额触及本机提醒阈值时会标记，Gemini 和 Notebook 到达重置时间后会提示重新同步。Flow 在北京时间跨日后提示核对，这只是本机对旧快照的提醒，实际点数以官网为准。网页用量不会随 GEE 和 Colab 的定时查询自动更新。
+仅在点击手动同步按钮时读取剪贴板，网页原文不入库。数据按绑定账号隔离。卡片显示上次同步时间，重置时间按浏览器使用北京时间解析。余额触及本机提醒阈值时会标记，Gemini 和 Notebook 到达重置时间后会提示重新同步。Flow 在北京时间跨日后提示核对，这只是本机对旧快照的提醒，实际点数以官网为准。
 
 ## 登录与连接
 
@@ -113,7 +151,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -CreateShortcut
 
 - **Earth Engine** 使用 Google Cloud CLI 的用户 ADC。点击「重新登录」并确认后，会更新本机 ADC，也会影响使用同一 ADC 的其他程序。未找到 gcloud 时可通过安装入口获取 CLI。
 - **Colab** 的「登录 / 验证」会启动官方 CLI。已有登录会被验证，缺少登录时按官方窗口提示授权。
-- **开发者计划** 的「网页登录」打开官方权益页。请确认使用与本机 Colab 绑定相同的 Google 账号。
+- **Edge 网页同步** 的「权益网页登录」打开官方权益页。请确认使用与本机 Colab 绑定相同的 Google 账号。
 
 ### Earth Engine
 
@@ -150,12 +188,10 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 ## 领取后同步赠金
 
 1. 打开 **账号权益 → 查看 / 领取**，核对 Google 账号，等待官网的月度赠金卡片加载完毕。领取需要在 Google 页面选择结算账号并确认。
-2. 在[开发者计划权益页](https://me.developers.google.com/benefits)按 <kbd>Ctrl</kbd> + <kbd>A</kbd>，再按 <kbd>Ctrl</kbd> + <kbd>C</kbd>。
-3. 回到插件，点 **同步赠金**，核对预览中的账号、月份、金额和期限后确认。若未显示余额，插件会保留未知状态。可到 [Cloud Billing](https://console.cloud.google.com/billing/credits) 复核。
+2. 领取后点 **全部同步** 或等待下一次定时更新，检查月份、剩余金额、到期日及同步时间。可到 [Cloud Billing](https://console.cloud.google.com/billing/credits) 复核。
+3. 手动方式仍可用。在[开发者计划权益页](https://me.developers.google.com/benefits)按 <kbd>Ctrl</kbd> + <kbd>A</kbd>、<kbd>Ctrl</kbd> + <kbd>C</kbd>，回到「账号权益」点 **手动同步**，核对预览后保存。
 
-仅在点击同步时读取剪贴板。支持中文和英文的月度美元赠金卡片，不保存网页原文或结算账号名称。记录按已绑定的 Colab 账号及月份更新。重复同步覆盖同月状态，不会重复累计。已过期或未领取的赠金不计入可用余额，无法识别时保留原记录。
-
-**赠金余额为上次同步时的快照**。领取或消费后请重新同步。定时刷新只查询 GEE 和 Colab，浏览器内的操作不会被后台监听。
+余额是上次成功同步的快照。支持中英文月度美元赠金卡片。按绑定账号和月份更新，同一个月不会重复累计。已过期、待领取的赠金不计入可用金额。已应用的卡片未显示余额时，自动同步保留原记录。
 
 ## 提醒与权益
 
@@ -176,9 +212,12 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 
 ## 数据与隐私
 
+扩展仅获准访问 `gemini.google.com`、`one.google.com`、`notebook.google.com` 和 `me.developers.google.com`。它在页面内将当前账号与本机绑定账号做一次性散列比对，只回传额度字段、状态和时间。浏览器通过本机消息主机与当前 Windows 用户的命名管道通信。扩展不申请 Cookie、剪贴板、历史记录或调试权限，不上传数据到第三方服务。手动模式仅由桌面端在你按下按钮后读取剪贴板。
+
 | 文件 | 内容 |
 | --- | --- |
 | `data/usage.sqlite3` | `gee_readings` 按项目保存读数，`colab_readings` 按账号散列区分，`creative_usage` 保存创作与研究页的用量快照，`developer_credits` 保存每月赠金状态与余额，`app_settings` 记录语言、刷新间隔及开关 |
+| `data/edge/` | 本机编译的通信程序和包含安装路径的主机清单，仅用于 Edge 连接 |
 | `data/benefits.json` | 本机账号标识、套餐、项目与提醒设置 |
 | `data/colab-usage.csv` | 可选的旧版记录，导入后无需重复操作 |
 | `data/gemini-membership.ico` | 创建 Windows 快捷方式时生成的多尺寸图标缓存，可用 `-CreateShortcut` 重新生成 |
@@ -188,7 +227,7 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 <details>
 <summary><strong>命令行查询与历史导入</strong></summary>
 
-每次刷新保存一份快照。查看累计用量时应读取最新值，直接累加各行会重复计算。
+`-Once` 只查询 GEE 和 Colab。`-Credits` 和 `-CreativeUsage` 读取已保存的快照。六项联动由桌面应用负责。查看累计用量时应读取最新值，直接累加各行会重复计算。
 
 ```powershell
 & .\src\gee-quota.ps1 -Once
@@ -215,9 +254,11 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -ConnectColab
 
 ```powershell
 powershell.exe -NoProfile -STA -File .\tests\QuotaHistory.Tests.ps1
+powershell.exe -NoProfile -STA -File .\tests\EdgeBridge.Tests.ps1
+node --test .\tests\edge-extension.test.js
 ```
 
-测试在临时目录验证连续热力图、跨年与闰日、任务栏与托盘图标、双语切换、用量解析、账号隔离及 SQLite 读写。测试不调用 Google 服务。
+扩展测试使用 Node.js 22，无需安装 npm 包。测试在临时目录验证 Edge 消息收发、账号比对、定时触发、页面字段提取、连续热力图、跨年与闰日、任务栏与托盘图标、双语切换、用量解析、账号隔离及 SQLite 读写。测试不调用 Google 服务。
 
 </details>
 
