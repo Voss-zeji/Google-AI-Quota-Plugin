@@ -1,7 +1,8 @@
 <h1 align="center">Google AI Quota Plugin</h1>
+<h1 align="center">Gemini Membership</h1>
 
 <p align="center">
-  Track Earth Engine quotas and Colab compute units from the Windows system tray.
+  Check Gemini, Flow and NotebookLM usage alongside Earth Engine and Colab activity from the Windows system tray.
 </p>
 
 <p align="center">
@@ -11,8 +12,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases">Releases</a> &nbsp; · &nbsp; <a href="README.md">简体中文</a> · <strong>English</strong>
-  &nbsp; · &nbsp; <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/archive/refs/heads/main.zip">Download ZIP</a>
+  <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/releases/tag/v1.0.2">v1.0.2</a> &nbsp; · &nbsp; <a href="README.md">简体中文</a> · <strong>English</strong>
+  &nbsp; · &nbsp; <a href="https://github.com/Voss-zeji/Google-AI-Quota-Plugin/archive/refs/tags/v1.0.2.zip">Download v1.0.2 ZIP</a>
   &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
   &nbsp; · &nbsp; <a href="#data-and-privacy">Data and privacy</a>
 </p>
@@ -20,7 +21,7 @@
 <table>
 <tr>
 <td width="43%" align="center">
-<img src="results/preview.en.png" width="350" alt="Quota Monitor overview with fictional data">
+<img src="results/preview.en.png" width="350" alt="Gemini Membership overview with fictional data">
 </td>
 <td valign="middle">
 
@@ -30,7 +31,7 @@ Check monthly EECU hours, free storage, asset slots and Colab usage. See when Go
 
 ### History
 
-Track use from the first local reading with a cumulative curve and a daily heatmap. Switch to the latest 100 readings for details.
+See a cumulative curve and a continuous heatmap across months. Pick a day or open the latest 100 readings.
 
 ### Benefits
 
@@ -60,6 +61,12 @@ Configure either service below, then launch the dashboard.
 powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1
 ```
 
+**Optional desktop shortcut**  Run the command below from the project root to create a shortcut with the app icon. Restore a minimized window from the taskbar, or reopen it from the tray after clicking ×.
+
+```powershell
+powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1 -CreateShortcut
+```
+
 | Action | How to do it |
 | --- | --- |
 | Update balances | Click **Refresh** or right-click the tray icon and select **Refresh now**. |
@@ -72,21 +79,23 @@ powershell.exe -NoProfile -STA -File .\src\gee-quota.ps1
 
 ## Usage trends and calendar
 
-Choose Earth Engine or Colab under **History**. The first local reading for the selected project or account sets the baseline. The curve shows cumulative observed changes. Click a calendar day for its usage and the number of comparable intervals. Use the arrows to change months. **Readings** shows the latest 100 snapshots.
+Choose Earth Engine or Colab under **History**. The first local reading for the selected project or account sets the baseline. The curve shows cumulative observed changes.
+
+The heatmap covers the entire interval from the first recorded day to the latest. Up to two weeks appear as a strip of dates. Longer histories use one column per week, Monday through Sunday, with month and year markers above. The grid adjusts to fit the window. Hover for daily usage or select a day to see its reading and interval counts. **Readings** shows the latest 100 snapshots.
 
 | Service | Method |
 | --- | --- |
 | Earth Engine | Add increases in EECU hours used within the same quota period. Ignore repeated reports and restart the baseline after a reset or downward correction. |
 | Colab | Add decreases in the CU balance. Account top-ups do not count as usage. Expired credits can also reduce the balance. |
 
-Dates follow Beijing time (UTC+8). Intervals crossing midnight count toward the later check. Gaps longer than 24 hours are excluded. Darker cells show higher observed use within each service. The palest shade means zero. White means no comparable readings. Muted dates fall outside the recorded range.
-
-## Media and research
+Dates follow Beijing time (UTC+8). Intervals crossing midnight count toward the later check. Gaps longer than 24 hours are excluded. Darker cells show higher observed use within each service. The palest shade means zero. White means no comparable readings. Dates outside the recorded range are omitted.
 
 <table><tr>
-<td width="50%"><img src="results/activity.en.png" alt="Usage curve and clickable heatmap with sample data"></td>
+<td width="50%"><img src="results/activity.en.png" alt="Six months of fictional activity in one heatmap"></td>
 <td width="50%"><img src="results/creative.en.png" alt="Sample Flow, Gemini and NotebookLM quotas"></td>
 </tr></table>
+
+## Media and research
 
 Open a service from **Media & AI**, verify the account in your browser and copy the complete usage panel. Select **Sync** on that service's card and review the preview. The app opens the official site in your default browser. You control generation, uploads and purchases there.
 
@@ -96,7 +105,7 @@ Open a service from **Media & AI**, verify the account in your browser and copy 
 | [Gemini](https://gemini.google.com/app) | Copy the current and weekly sections from [Usage limits](https://gemini.google.com/usage). | Remaining percentages are derived from reported usage. Image, video and music requests use varying amounts of compute. [Learn more](https://support.google.com/gemini/answer/16275805) |
 | [NotebookLM / Gemini Notebook](https://notebook.google.com/) | In the top right, open **Settings → Usage** and copy the session and weekly readings. | This service has its own remaining percentages and reset times. [Learn more](https://support.google.com/gemininotebook/answer/17670842) |
 
-The app reads the clipboard only on request and stores parsed values under the linked account. All reset times assume your browser displays UTC+8. Cards flag low balances and prompt you to sync again after a reset or day change. Scheduled checks cover only Earth Engine and Colab.
+The app reads the clipboard only on request and stores parsed values under the linked account. All reset times assume your browser displays UTC+8. Cards flag low balances and prompt you to sync after a Gemini or Notebook reset. The Flow reminder at midnight in Beijing marks a local snapshot as stale. Check the official page for the actual credit reset. Scheduled checks cover only Earth Engine and Colab.
 
 ## Sign in and connect
 
@@ -171,6 +180,7 @@ Plan details and eligibility dates come from your local settings. Synced credits
 | `data/usage.sqlite3` | `gee_readings` groups readings by project, `colab_readings` by account hash, `creative_usage` holds media and research snapshots, `developer_credits` stores monthly credit balances, and `app_settings` stores the interface language and refresh preferences. |
 | `data/benefits.json` | Local account identifier, plan details, projects and warning thresholds |
 | `data/colab-usage.csv` | Optional legacy history file. Previously imported rows need no further action. |
+| `data/gemini-membership.ico` | Local multi-size Windows icon cache. Run `-CreateShortcut` to regenerate it. |
 
 Paths are relative to the project root. Use `-DataDirectory` for an isolated data directory. Git ignores `data/`. The SQLite database contains project IDs and balances without additional encryption. Keep real configurations, databases, credentials, CSV files and account screenshots private.
 

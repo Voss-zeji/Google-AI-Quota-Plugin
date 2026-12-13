@@ -105,69 +105,152 @@ function Format-ActivityDay($Day) {
 }
 
 function Select-ActivityDay([datetime]$Date) {
-    $state.Day = $Date.Date
-    $day = $state.Series.Days[$Date.Date]
-    $ui.ChosenDate.Text = $Date.ToString('yyyy-MM-dd')
+    $date = $Date.Date
+    $cell = $state.DateCells[$date]
+    if (!$cell) { return }
+    if ($state.SelectedCell) {
+        $state.SelectedCell.ClearValue([Windows.Controls.Control]::BorderBrushProperty)
+        $state.SelectedCell.ClearValue([Windows.Controls.Control]::BorderThicknessProperty)
+    }
+    $cell.BorderBrush = '#132D56'
+    $cell.BorderThickness = [Windows.Thickness]::new(1.4)
+    $state.SelectedCell = $cell
+    $state.Day = $date
+    $day = $state.Series.Days[$date]
+    $ui.DaySwatch.Background = $cell.Background
+    $ui.ChosenDate.Text = $date.ToString('yyyy-MM-dd')
     $ui.DayUsage.Text = Format-ActivityDay $day
     $ui.DayCount.Text = if ($day) { $txt.DaySamples -f $day.Samples,$day.Intervals } else { '' }
-    foreach ($cell in $ui.Cells.Children) {
-        if ($cell -is [Windows.Controls.Button]) {
-            $cell.BorderBrush = if ($cell.Tag -eq $Date.Date) { '#193469' } else { 'Transparent' }
-        }
-    }
 }
 
-function Show-ActivityMonth([datetime]$Date) {
+function Add-HeatmapLabel([string]$Text, [int]$Column, [int]$Row, [int]$Span = 1) {
+    $label = [Windows.Controls.TextBlock]::new()
+    $label.Text = $Text
+    $label.FontSize = 11
+    $label.Foreground = '#415C78'
+    $label.VerticalAlignment = 'Center'
+    $label.HorizontalAlignment = if ($Row -eq 0) { 'Left' } else { 'Center' }
+    $label.Margin = '1,0'
+    [Windows.Controls.Grid]::SetColumn($label,$Column)
+    [Windows.Controls.Grid]::SetColumnSpan($label,$Span)
+    [Windows.Controls.Grid]::SetRow($label,$Row)
+    [void]$ui.Cells.Children.Add($label)
+}
+
+function Show-ActivityGrid([datetime]$SelectedDate) {
     $s = $state.Series
-    $state.Month = $Date.Date.AddDays(1-$Date.Day)
-    $end = $state.Month.AddMonths(1)
-    $ui.Month.Text = $state.Month.ToString('yyyy-MM')
-    $ui.PrevMonth.IsEnabled = $s.First -and $s.First.Date -lt $state.Month
-    $ui.NextMonth.IsEnabled = $s.Last -and $s.Last.Date -ge $end
-    $ui.Cells.Children.Clear()
-    $labels = $txt.WeekDays.Split(' ')
-    foreach ($label in $labels) {
-        $t = [Windows.Controls.TextBlock]::new()
-        $t.Text = $label; $t.FontSize = 11; $t.Foreground = '#4D657C'
-        $t.HorizontalAlignment = $t.VerticalAlignment = 'Center'
-        [void]$ui.Cells.Children.Add($t)
-    }
-    $offset = ([int]$state.Month.DayOfWeek + 6) % 7
-    $colors = if ($ui.GeeRecords.IsChecked) { '#D9EBE9','#A2E1D4','#5CC9B6','#179581','#006359' }
-        else { '#E4ECFA','#BDD6FC','#80ACF0','#4C78CD','#244F9E' }
+    $grid = $ui.Cells
+    $grid.Children.Clear()
+    $grid.ColumnDefinitions.Clear()
+    $grid.RowDefinitions.Clear()
+    $state.DateCells = @{}
+    $state.SelectedCell = $null
+    $ui.DayDetail.Visibility = if ($s.First) { 'Visible' } else { 'Collapsed' }
+    $ui.EmptyGrid.Visibility = if ($s.First) { 'Collapsed' } else { 'Visible' }
+    $colors = if ($ui.GeeRecords.IsChecked) { '#D7E7EB','#9DE2D6','#50C4B1','#138C7C','#035E53' }
+        else { '#DDE7F6','#B0D2FA','#76ABEF','#446FC7','#244F9E' }
     $ui.Legend.Children.Clear()
     foreach ($c in $colors) {
         $swatch = [Windows.Controls.Border]::new()
-        $swatch.Background = $c; $swatch.Width=16; $swatch.Height=11; $swatch.CornerRadius=3; $swatch.Margin='0,0,3,0'
+        $swatch.Background = $c; $swatch.Width=13; $swatch.Height=11; $swatch.CornerRadius=3; $swatch.Margin='1.5,0'
         [void]$ui.Legend.Children.Add($swatch)
     }
-    for ($i = 0; $i -lt 42; $i++) {
-        $d = $state.Month.AddDays($i-$offset)
-        if ($d -lt $state.Month -or $d -ge $end -or !$s.First -or $d -lt $s.First.Date -or $d -gt $s.Last.Date) {
-            $blank = [Windows.Controls.TextBlock]::new()
-            if ($d -ge $state.Month -and $d -lt $end) { $blank.Text = [string]$d.Day }
-            $blank.Foreground = '#788B9E'; $blank.FontSize = 11
-            $blank.VerticalAlignment = $blank.HorizontalAlignment = 'Center'
-            [void]$ui.Cells.Children.Add($blank)
-            continue
+    if (!$s.First) { return }
+
+    $first = $s.First.Date
+    $last = $s.Last.Date
+    $count = ($last - $first).Days + 1
+    # Short histories get a single date strip. After two weeks every column is a
+    # Monday-to-Sunday week, with no breaks or padded months at year boundaries.
+    $strip = $count -le 14
+    $offset = ([int]$first.DayOfWeek + 6) % 7
+    $columns = if ($strip) { $count } else { [int][math]::Ceiling(($count + $offset) / 7.0) }
+    $grid.Height = if ($strip) { 108 } else { [math]::Min(145.0, [math]::Max(112.0, 21 + 3080.0/$columns)) }
+    $header = [Windows.Controls.RowDefinition]::new()
+    $header.Height = 21
+    [void]$grid.RowDefinitions.Add($header)
+    $rows = if ($strip) { 1 } else { 7 }
+    for ($i=0; $i -lt $rows; $i++) {
+        [void]$grid.RowDefinitions.Add([Windows.Controls.RowDefinition]::new())
+    }
+    if (!$strip) {
+        $axis = [Windows.Controls.ColumnDefinition]::new()
+        $axis.Width = 21
+        [void]$grid.ColumnDefinitions.Add($axis)
+    }
+    for ($i=0; $i -lt $columns; $i++) {
+        [void]$grid.ColumnDefinitions.Add([Windows.Controls.ColumnDefinition]::new())
+    }
+    $weekdays = $txt.WeekDays.Split(' ')
+    if ($strip) {
+        Add-HeatmapLabel ('{0:yyyy-MM-dd}   –   {1:yyyy-MM-dd}' -f $first,$last) 0 0 $columns
+    } else {
+        foreach ($i in 0,2,4,6) { Add-HeatmapLabel $weekdays[$i] 0 ($i+1) }
+        # Keep the January year marker legible even when years share the same row.
+        $stride = if ($columns -le 46) { 1 } elseif ($columns -le 88) { 2 }
+            elseif ($columns -le 130) { 3 } elseif ($columns -le 260) { 6 } else { 12 }
+        $nextFree = 0
+        for ($m=$first; $m -le $last; $m=$m.AddDays(1-$m.Day).AddMonths(1)) {
+            if (($m.Month-1) % $stride) { continue }
+            $week = [int][math]::Floor((($m-$first).Days + $offset)/7.0)
+            $year = $m.Month -eq 1 -or ($m -eq $first -and $stride -eq 1)
+            $name = if ($year -and $stride -eq 1) { $m.ToString('yyyy-MM') }
+                elseif ($year) { $m.ToString('yyyy') }
+                elseif ($state.Language -eq 'zh') { "$($m.Month)月" }
+                else { $m.ToString('MMM',[cultureinfo]::InvariantCulture) }
+            $minWidth = if ($name.Length -gt 4) { 58 } else { 34 }
+            $span = [int][math]::Ceiling($minWidth * $columns / 401.0)
+            $jan = [datetime]::new($m.Year+1,1,1)
+            if ($jan -le $last -and $week+$span -gt [math]::Floor((($jan-$first).Days+$offset)/7)) { continue }
+            $week = [math]::Min($week,$columns-$span)
+            if ($week -lt $nextFree) { continue }
+            Add-HeatmapLabel $name ($week+1) 0 $span
+            $nextFree = $week + $span
         }
+    }
+    $margin = [math]::Min(1.5, 48.0/$columns)
+    for ($i=0; $i -lt $count; $i++) {
+        $d = $first.AddDays($i)
         $day = $s.Days[$d]
         $cell = [Windows.Controls.Button]::new()
         $cell.Style = $window.Resources['DayCell']
         $cell.Tag = $d
-        $cell.Content = [string]$d.Day
+        $cell.Margin = [Windows.Thickness]::new($margin)
+
         $cell.ToolTip = $d.ToString('yyyy-MM-dd') + '   ·   ' + (Format-ActivityDay $day)
+        [Windows.Controls.ToolTipService]::SetInitialShowDelay($cell,100)
         [Windows.Automation.AutomationProperties]::SetName($cell,$cell.ToolTip)
         $level = if (!$day.Intervals) { -1 } elseif ($day.Amount -eq 0) { 0 }
             else { [int][math]::Ceiling(4 * [math]::Sqrt($day.Amount/$s.Peak)) }
-        $cell.Background = if ($level -lt 0) { '#A5FFFFFF' } else { $colors[$level] }
+        $cell.Background = if ($level -lt 0) { '#B8FFFFFF' } else { $colors[$level] }
         $cell.Foreground = if ($level -ge 3) { 'White' } else { '#183959' }
+        if ($strip) {
+            $col = $i
+            $row = 1
+            $caption = [Windows.Controls.TextBlock]::new()
+            $caption.TextAlignment = 'Center'
+            $caption.LineHeight = 21
+            $caption.FontSize = if ($count -le 4) { 14 } else { 12 }
+            $caption.FontWeight = 'SemiBold'
+            $caption.Text = if ($count -le 4) {
+                $amount = if (!$day.Intervals) { '—' } elseif ($count -ge 3) { Format-QuotaNumber $day.Amount }
+                    else { Format-ActivityDay $day }
+                $d.ToString('MM/dd') + [Environment]::NewLine + $amount
+            } else { $weekdays[($i+$offset)%7] + [Environment]::NewLine + $d.ToString('dd') }
+            $cell.Content = $caption
+        } else {
+            $col = 1 + [int][math]::Floor(($offset+$i)/7.0)
+            $row = 1 + (($offset+$i)%7)
+            if ($columns -le 17) { $cell.Content = [string]$d.Day; $cell.FontSize = 10.5 }
+        }
+        [Windows.Controls.Grid]::SetColumn($cell,$col)
+        [Windows.Controls.Grid]::SetRow($cell,$row)
         $cell.Add_Click({ Select-ActivityDay $this.Tag })
-        [void]$ui.Cells.Children.Add($cell)
+        $state.DateCells[$d]=$cell
+        [void]$grid.Children.Add($cell)
     }
-    $selected = if (!$s.Last) { $Date } elseif ($Date -gt $s.Last.Date) { $s.Last.Date }
-        elseif ($Date -lt $s.First.Date) { $s.First.Date } else { $Date }
-    Select-ActivityDay $selected
+    if ($SelectedDate -lt $first -or $SelectedDate -gt $last) { $SelectedDate = $last }
+    Select-ActivityDay $SelectedDate
 }
 
 function Show-Activity($Rows, [bool]$Gee) {
@@ -189,5 +272,5 @@ function Show-Activity($Rows, [bool]$Gee) {
         elseif ($state.ActivityKey -eq $current -and $state.Day -and $old.Last -and $state.Day -ne $old.Last.Date) { $state.Day }
         else { $s.Last.Date }
     $state.ActivityKey = $current
-    Show-ActivityMonth $date
+    Show-ActivityGrid $date
 }

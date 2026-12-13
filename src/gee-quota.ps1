@@ -4,6 +4,7 @@
   -ImportCsv 从旧 Colab CSV 导入记录。-Project 指定当前 Earth Engine 项目。
   -ConnectColab 启动单独的 Google 授权。-ColabOnly 仅查询并记录 Colab 余额。
   -RecordColab 12.34 -Rate 0 -Sessions 0 保存一次资源面板读数，-SelfTest 执行离线检查。
+  -CreateShortcut 为当前用户建立带应用图标的桌面快捷方式。
   GEE 依赖本机 gcloud 用户 ADC，不另存登录凭据。Colab 属于账号，与 GEE 项目无关。
 #>
 param(
@@ -23,6 +24,7 @@ param(
     [ValidateRange(0, 1000000)][int]$Sessions,
     [datetimeoffset]$ObservedAt = [datetimeoffset]::Now,
     [switch]$SelfTest,
+    [switch]$CreateShortcut,
     [string]$DataDirectory
 )
 $ErrorActionPreference = 'Stop'

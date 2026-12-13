@@ -1,12 +1,34 @@
 ﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="{DynamicResource Text.WindowTitle}" Width="538" Height="790"
+        Title="{DynamicResource Text.WindowTitle}" Icon="{DynamicResource MembershipMark}" Width="538" Height="790"
         AllowsTransparency="True" WindowStyle="None" Background="Transparent"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         FontFamily="Inter, Noto Sans SC, Segoe UI, Microsoft YaHei UI" FontSize="14" Foreground="#162C4D"
         TextOptions.TextRenderingMode="Grayscale" Typography.NumeralAlignment="Tabular"
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
   <Window.Resources>
+    <DrawingImage x:Key="MembershipMark">
+      <DrawingImage.Drawing>
+        <DrawingGroup>
+          <GeometryDrawing>
+            <GeometryDrawing.Geometry>
+              <RectangleGeometry Rect="1,1,62,62" RadiusX="17" RadiusY="17"/>
+            </GeometryDrawing.Geometry>
+            <GeometryDrawing.Brush>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="0.9,1">
+                <GradientStop Color="#26D4CB" Offset="0"/>
+                <GradientStop Color="#137FEF" Offset=".38"/>
+                <GradientStop Color="#4653D4" Offset=".70"/>
+                <GradientStop Color="#914ADD" Offset="1"/>
+              </LinearGradientBrush>
+            </GeometryDrawing.Brush>
+          </GeometryDrawing>
+          <GeometryDrawing Brush="#32FFFFFF" Geometry="M4,33 L4,19 Q4,4 19,4 H45 Q53,4 57,10 C44,7 22,32 4,33Z"/>
+          <GeometryDrawing Brush="#FFFFFFFF" Geometry="M28,9 C31,25 35,30 50,33 C35,36 31,41 28,56 C25,41 21,36 7,33 C21,30 25,25 28,9Z"/>
+          <GeometryDrawing Brush="#ADFFEC" Geometry="M47,7 Q48,15 56,16 Q48,17 47,25 Q46,17 38,16 Q46,15 47,7Z"/>
+        </DrawingGroup>
+      </DrawingImage.Drawing>
+    </DrawingImage>
     <LinearGradientBrush x:Key="Glass" StartPoint="0,0" EndPoint="0.6,1">
       <GradientStop Color="#ECFFFFFF" Offset="0"/>
       <GradientStop Color="#98FFFFFF" Offset=".35"/>
@@ -86,15 +108,16 @@
     <Style x:Key="DayCell" TargetType="Button">
       <Setter Property="FontSize" Value="11.5"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Margin" Value="2"/>
+      <Setter Property="Margin" Value="1.4"/>
+      <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Border Background="{TemplateBinding Background}" CornerRadius="5" BorderThickness="1.5" BorderBrush="{TemplateBinding BorderBrush}">
+        <Border Background="{TemplateBinding Background}" CornerRadius="2" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}">
           <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
         </Border>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="#275CB0"/></Trigger>
-          <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#18345F"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="#275CB0"/><Setter Property="BorderThickness" Value="1"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#18345F"/><Setter Property="BorderThickness" Value="1"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -159,13 +182,8 @@
                   Content="{DynamicResource Text.Language}" ToolTip="{DynamicResource Text.LanguageTip}"
                   AutomationProperties.Name="{DynamicResource Text.Language}" AutomationProperties.AcceleratorKey="Ctrl+L"/>
           <StackPanel Orientation="Horizontal">
-            <Grid Width="34" Height="34">
-              <Ellipse Fill="{StaticResource Ocean}"/>
-              <Path Data="M8,20 A10,10 0 1 1 24,24" Stroke="White" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-              <Path Data="M17,17 L23,12" Stroke="White" StrokeThickness="2.4" StrokeEndLineCap="Round"/>
-              <Ellipse Width="5" Height="5" Fill="White"/>
-            </Grid>
-            <TextBlock Text="{DynamicResource Text.AppTitle}" FontWeight="SemiBold" FontSize="19" Margin="10,0,0,1" VerticalAlignment="Center"/>
+            <Image x:Name="AppMark" Source="{StaticResource MembershipMark}" Width="35" Height="35"/>
+            <TextBlock Text="{DynamicResource Text.AppTitle}" FontWeight="SemiBold" FontSize="18" Margin="9,0,0,1" VerticalAlignment="Center"/>
           </StackPanel>
         </DockPanel>
         <Border Grid.Row="1" CornerRadius="21" Background="#56FFFFFF" BorderThickness="1" BorderBrush="#84FFFFFF" Padding="3" Margin="3,0,3,12">
@@ -315,29 +333,28 @@
                 </Border>
                 <Border Style="{StaticResource Card}" Padding="18,13">
                   <StackPanel>
-                    <DockPanel Margin="0,0,0,7">
-                      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                        <Button x:Name="PrevMonth" Content="‹" FontSize="18" Padding="0" Width="30" Height="28" ToolTip="{DynamicResource Text.PreviousMonth}" AutomationProperties.Name="{DynamicResource Text.PreviousMonth}"/>
-                        <TextBlock x:Name="Month" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0"/>
-                        <Button x:Name="NextMonth" Content="›" FontSize="18" Padding="0" Width="30" Height="28" ToolTip="{DynamicResource Text.NextMonth}" AutomationProperties.Name="{DynamicResource Text.NextMonth}"/>
+                    <DockPanel Margin="0,0,0,6">
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Note}" FontSize="11" Text="{DynamicResource Text.Less}"/>
+                        <StackPanel x:Name="Legend" Orientation="Horizontal" Margin="5,0,4,0" VerticalAlignment="Center"/>
+                        <TextBlock Style="{StaticResource Note}" FontSize="11" Text="{DynamicResource Text.More}"/>
                       </StackPanel>
                       <TextBlock Text="{DynamicResource Text.DailyActivity}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
                     </DockPanel>
                     <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                      <UniformGrid x:Name="Cells" Rows="7" Columns="7" Height="185"/>
-                      <Border Grid.Column="1" Background="#84FFFFFF" CornerRadius="17" Padding="12,12" Margin="14,4,0,0">
-                        <StackPanel VerticalAlignment="Center">
-                          <TextBlock x:Name="ChosenDate" Style="{StaticResource Note}"/>
-                          <TextBlock x:Name="DayUsage" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,4"/>
-                          <TextBlock x:Name="DayCount" Style="{StaticResource Note}" MinHeight="22"/>
-                          <Border Background="#A1FFFFFF" Height="1" Margin="0,9,0,9"/>
-                          <StackPanel x:Name="Legend" Orientation="Horizontal"/>
-                          <TextBlock Text="{DynamicResource Text.Legend}" Style="{StaticResource Note}" FontSize="11.5" Margin="0,6,0,0"/>
-                        </StackPanel>
-                      </Border>
+                      <Grid x:Name="Cells" UseLayoutRounding="False" Height="144"/>
+                      <TextBlock x:Name="EmptyGrid" Text="{DynamicResource Text.NoHistory}" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Note}" Visibility="Collapsed"/>
                     </Grid>
-                    <TextBlock x:Name="ActivityHint" Style="{StaticResource Note}" FontSize="12" Margin="1,9,0,0"/>
+                    <Border x:Name="DayDetail" Background="#8DFFFFFF" CornerRadius="13" Padding="11,9" Margin="0,8,0,0">
+                      <DockPanel>
+                        <TextBlock x:Name="DayCount" DockPanel.Dock="Right" Style="{StaticResource Note}" VerticalAlignment="Center"/>
+                        <Border x:Name="DaySwatch" Width="10" Height="10" CornerRadius="3" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ChosenDate" Style="{StaticResource Note}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="DayUsage" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      </DockPanel>
+                    </Border>
+                    <TextBlock Text="{DynamicResource Text.Legend}" Style="{StaticResource Note}" FontSize="11.5" Margin="1,7,0,0"/>
+                    <TextBlock x:Name="ActivityHint" Style="{StaticResource Note}" FontSize="11.5" Margin="1,3,0,0"/>
                   </StackPanel>
                 </Border>
               </StackPanel>

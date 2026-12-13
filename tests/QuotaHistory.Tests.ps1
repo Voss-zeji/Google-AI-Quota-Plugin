@@ -60,8 +60,18 @@ try {
     $ui.GeeRecords.IsChecked = $true
     $state.Tray = New-QuotaTray
     try {
+        if ($window.Title -ne 'Gemini 会员查询' -or !$window.Icon -or !$window.ShowInTaskbar -or
+            $ui.AppMark.Source -ne $window.Icon -or !$state.Tray.Icon) { throw 'Window and tray identity' }
+        $iconBytes = Get-MembershipIconBytes @(16,32,48,256)
+        $stream = [IO.MemoryStream]::new($iconBytes)
+        try {
+            $decoder = [Windows.Media.Imaging.IconBitmapDecoder]::new($stream,'PreservePixelFormat','OnLoad')
+            if ($decoder.Frames.Count -ne 4 -or $decoder.Frames[0].PixelWidth -ne 16 -or
+                $decoder.Frames[3].PixelWidth -ne 256) { throw 'Invalid shortcut icon resolutions' }
+        } finally { $stream.Dispose() }
         $ui.SwitchLanguage.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-        if ((Get-QuotaLanguage) -ne 'en' -or $ui.GeeRecords.IsChecked -ne $true -or
+        if ((Get-QuotaLanguage) -ne 'en' -or $window.Title -ne 'Gemini Membership' -or
+            $state.Tray.ContextMenuStrip.Items[0].Text -ne 'Open Gemini Membership' -or $ui.GeeRecords.IsChecked -ne $true -or
             !$ui.HistoryTab.IsChecked -or $ui.Readings.View.Columns[1].Header -ne 'Hours left' -or
             $ui.CuNote.Text -notlike 'Click Connect*' -or $ui.Status.Text -notmatch 'UTC\+8' -or
             $ui.Readings.Items.Count -ne 1 -or $ui.Balance.Text -ne '0.00') { throw 'English switch or cached data' }
@@ -159,10 +169,32 @@ Applied to account
         $series.Days[[datetime]'2024-02-01'].Amount -ne 7 -or $series.Days.Count -ne 3 -or
         $series.Days[[datetime]'2024-02-03'].Intervals -or $series.First.Hour -ne 21) { throw 'GEE delta/reset/gap rules' }
     Show-Activity $samples $true
-    if (!$ui.PrevMonth.IsEnabled -or $ui.Month.Text -ne '2024-02' -or !$ui.CurveLine.Data) { throw 'Chart rendering' }
-    $ui.PrevMonth.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    if ($ui.Month.Text -ne '2024-01' -or $ui.PrevMonth.IsEnabled -or !$ui.NextMonth.IsEnabled -or
-        $ui.DayUsage.Text -notmatch '^3.00') { throw 'Calendar bounds' }
+    if (!$ui.CurveLine.Data -or $state.DateCells.Count -ne 4 -or $ui.PrevMonth -or $ui.NextMonth) { throw 'Continuous heatmap' }
+    $state.DateCells[[datetime]'2024-01-31'].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($ui.ChosenDate.Text -ne '2024-01-31' -or $ui.DayUsage.Text -notmatch '^3.00') { throw 'First month selection' }
+    Select-ActivityDay ([datetime]'2024-02-02')
+    if ($ui.DayUsage.Text -ne $txt.NoDay) { throw 'Missing day shown as zero' }
+    Select-ActivityDay ([datetime]'2024-02-03')
+    if ($ui.DayUsage.Text -ne $txt.Baseline) { throw 'Invalid interval shown as zero' }
+
+    $start = [datetime]'2023-11-30'
+    $wide = @(foreach ($i in 460..0) {
+        $t = $start.AddDays($i)
+        [pscustomobject]@{ ObservedCST=$t.ToString('yyyy-MM-dd 09:00:00')+' +08:00';UsedHours=$i;ResetUTC=$t.ToString('yyyy-MM');SampleUTC=$t.ToString('s') }
+    })
+    Show-Activity $wide $true
+    if ($state.DateCells.Count -ne $wide.Count -or $ui.Cells.RowDefinitions.Count -ne 8) { throw 'Whole range must be visible' }
+    foreach ($i in 0..460) {
+        $d = $start.AddDays($i)
+        $cell = $state.DateCells[$d]
+        if (!$cell -or $cell.Tag -ne $d -or [Windows.Controls.Grid]::GetColumn($cell) -ne (1+[math]::Floor(($i+3)/7)) -or
+            [Windows.Controls.Grid]::GetRow($cell) -ne (1+(($i+3)%7))) { throw "Lost day $i across week boundary" }
+    }
+    Select-ActivityDay ([datetime]'2024-02-29')
+    Show-Activity $wide $true
+    if ($ui.ChosenDate.Text -ne '2024-02-29') { throw 'Selected leap day not retained' }
+    Show-Activity @() $true
+    if ($state.DateCells.Count -or $ui.DayDetail.Visibility -ne 'Collapsed') { throw 'Empty grid still has readings' }
     $cu = @(foreach ($i in 4..0) {
         [pscustomobject]@{ObservedCST=('2024-03-01 0{0}:00:00 +08:00' -f $i); RemainingCU=@(9,9,8,12,10)[$i]}
     })
@@ -171,7 +203,7 @@ Applied to account
     $ui.ColabRecords.IsChecked = $true
     $ui.Details.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     if ($ui.RawPanel.Visibility -ne 'Visible' -or $ui.Trends.Visibility -ne 'Collapsed') { throw 'Details toggle' }
-    'PASS  usage timeline, day selection, cross-month navigation, reset, recharge and missing days'
+    'PASS  continuous heatmap, 461-day year and leap-day coverage, selection, reset, recharge and missing days'
 
     $at = [datetimeoffset]'2040-12-30T22:00:00+08:00'
     $geminiText = '用量限额 当前用量 已使用 75% 重置时间：02:00 每周限额 重置时间：1月2日15:00 已使用 94%'

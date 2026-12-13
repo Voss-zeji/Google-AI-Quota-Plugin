@@ -1,6 +1,6 @@
 ﻿# 由 gee-quota.ps1 加载。在当前 Windows 会话中只保留一个托盘实例。
 Add-Type -AssemblyName PresentationFramework, System.Windows.Forms, System.Drawing
-if (!$SelfTest) {
+if (!$SelfTest -and !$CreateShortcut) {
     $created = $false
     $wake = [Threading.EventWaitHandle]::new($false,'AutoReset','Local\GEE.Colab.Quota.Show',[ref]$created)
     if (!$created) {
@@ -11,6 +11,8 @@ if (!$SelfTest) {
 }
 $layout = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'gee-quota.xaml') -Encoding UTF8 -Raw
 $window = [Windows.Markup.XamlReader]::Parse($layout)
+. (Join-Path $PSScriptRoot 'desktop-icon.ps1')
+if ($CreateShortcut) { New-MembershipShortcut; return }
 $window.MaxHeight = [Windows.SystemParameters]::WorkArea.Height - 12
 $ui = @{}
 foreach ($match in [regex]::Matches($layout, 'x:Name="(\w+)"')) {
@@ -308,7 +310,8 @@ function Show-QuotaStatus {
     if ($state.PreferenceError) { $ui.Status.Text = $txt[$state.PreferenceError] }
     if ($state.Tray) {
         $label = if ($state.ColabWarning) { $txt.CachedLabel } else { 'Colab' }
-        $state.Tray.Text = "GEE  $($ui.Remaining.Text) EECU h    |    $label  $($ui.Balance.Text) CU"
+        $tip = "$($txt.AppTitle)   ·   GEE $($ui.Remaining.Text) h   ·   $label $($ui.Balance.Text) CU"
+        $state.Tray.Text = $tip.Substring(0, [math]::Min(63,$tip.Length))
     }
 }
 
@@ -480,8 +483,7 @@ $ui.Details.Add_Click({
     $ui.Details.Content = if ($raw) { $txt.Trends } else { $txt.RawReadings }
     $ui.Pages.ScrollToHome()
 })
-$ui.PrevMonth.Add_Click({ Show-ActivityMonth ($state.Month.AddDays(-1)) })
-$ui.NextMonth.Add_Click({ Show-ActivityMonth ($state.Month.AddMonths(1)) })
+
 $ui.CreativeTab.Add_Checked({ Set-QuotaPage 'CreativePanel' })
 foreach ($service in 'Gemini','Notebook','Flow') {
     $ui[$service+'Sync'].Tag = $service
@@ -518,7 +520,7 @@ function Set-QuotaPage($Name) {
             $ui.CurveLine.Data = $ui.CurveArea.Data = $null
             $ui.Cells.Children.Clear()
             $ui.TotalActivity.Text = $ui.DayUsage.Text = '—'
-            $ui.PrevMonth.IsEnabled = $ui.NextMonth.IsEnabled = $false
+            $ui.DayDetail.Visibility = 'Collapsed'
         }
     }
     if ($Name -eq 'CreativePanel') { Show-CreativeUsage }
@@ -597,17 +599,9 @@ $signalTimer.Add_Tick({
 function New-QuotaTray {
     $icon = [Windows.Forms.NotifyIcon]::new()
     $icon.Text = $txt.WindowTitle
-    $bitmap = [Drawing.Bitmap]::new(32,32)
-    $canvas = [Drawing.Graphics]::FromImage($bitmap)
-    $pen = [Drawing.Pen]::new([Drawing.Color]::White,2.8)
-    try {
-        $canvas.SmoothingMode = 'AntiAlias'
-        $canvas.FillEllipse([Drawing.Brushes]::RoyalBlue,0,0,32,32)
-        $canvas.DrawArc($pen,5,5,22,22,145,250)
-        $canvas.DrawLine($pen,16,17,22,12)
-        $canvas.FillEllipse([Drawing.Brushes]::White,13,14,6,6)
-        $icon.Icon = [Drawing.Icon]::FromHandle($bitmap.GetHicon())
-    } finally { $canvas.Dispose(); $pen.Dispose(); $bitmap.Dispose() }
+    $stream = [IO.MemoryStream]::new((Get-MembershipIconBytes @(16,20,24,32,40,48)))
+    try { $icon.Icon = [Drawing.Icon]::new($stream,32,32) }
+    finally { $stream.Dispose() }
     $popup = [Windows.Forms.ContextMenuStrip]::new()
     $open = $popup.Items.Add([string]$txt.OpenApp)
     $open.Add_Click({ Restore-QuotaWindow })
@@ -658,6 +652,14 @@ if ($SelfTest) {
 }
 
 try {
+    # A dedicated taskbar group keeps the minimized window separate from PowerShell.
+    if (!('Membership.Taskbar' -as [type])) {
+        Add-Type -Namespace Membership -Name Taskbar -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("shell32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling=true)]
+public static extern int SetCurrentProcessExplicitAppUserModelID(string appID);
+'@
+    }
+    [void][Membership.Taskbar]::SetCurrentProcessExplicitAppUserModelID('GeminiMembership.Desktop')
     $state.Tray = New-QuotaTray
     $state.Tray.Visible = $true
     $window.Show()
@@ -669,7 +671,11 @@ try {
     $signalTimer.Stop()
     $autoRefresh.Stop()
     $poll.Stop()
-    if ($state.Tray) { $state.Tray.Visible = $false; $state.Tray.Dispose() }
+    if ($state.Tray) {
+        $state.Tray.Visible = $false
+        $state.Tray.Icon.Dispose()
+        $state.Tray.Dispose()
+    }
     $wake.Dispose()
     foreach ($job in $work.Values) {
         $job.Power.Stop()
